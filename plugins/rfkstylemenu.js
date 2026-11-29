@@ -1,5 +1,4 @@
 const config = require('../config');
-const lib = require('../lib/');
 
 function buildStyleMenu(senderName) {
   const ownerName = config.BOT_OWNER || 'RFK BOT MODS';
@@ -23,17 +22,41 @@ function buildStyleMenu(senderName) {
   ].join('\n');
 }
 
-async function sendStyleMenu(message, sock, chatId) {
-  const targetChat = chatId || message?.jid || message?.chat || message?.key?.remoteJid;
-  const client = sock || message?.sock || message?.client;
-  const senderName = message?.pushName || message?.senderName || 'RFK';
-  const menuText = buildStyleMenu(senderName);
+async function handleTextMenu(message) {
+  try {
+    const jid = message?.jid || message?.chat || message?.key?.remoteJid || '';
+    if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter')) return false;
 
-  if (typeof message?.reply === 'function') {
-    return await message.reply(menuText);
-  }
-  if (client && typeof client.sendMessage === 'function' && targetChat) {
-    return await client.sendMessage(targetChat, { text: menuText }, { quoted: message?.msg || message });
+    const rawBody = String(
+      message?.body ||
+      message?.text ||
+      message?.msg?.conversation ||
+      message?.msg?.extendedTextMessage?.text ||
+      ''
+    ).trim();
+
+    // Remove variation selectors / spaces around ⚡ and check "menu" or "⚡menu"
+    const normalized = rawBody.replace(/\uFE0F/g, '').replace(/^⚡\s*/, '').trim();
+    if (!/^menu$/i.test(normalized)) return false;
+
+    const senderName = message?.pushName || message?.senderName || 'RFK';
+    const menuText = buildStyleMenu(senderName);
+
+    if (typeof message?.reply === 'function') {
+      await message.reply(menuText);
+      return true;
+    }
+
+    const sock = message?.sock || message?.client;
+    if (sock && typeof sock.sendMessage === 'function') {
+      await sock.sendMessage(jid, { text: menuText }, { quoted: message?.msg || message });
+      return true;
+    }
+
+    return false;
+  } catch (err) {
+    console.error('[rfkstylemenu error]:', err);
+    return false;
   }
 }
 
@@ -43,20 +66,7 @@ Cosmo(
     fromMe: false,
     dontAddCommandList: true
   },
-  async (message) => {
-    try {
-      const jid = message.jid || message.chat || message.key?.remoteJid || '';
-      if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter')) return false;
-
-      const body = (message.body || message.text || '').trim();
-      if (!/^(?:⚡\s*)?menu$/i.test(body)) return false;
-
-      await sendStyleMenu(message);
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
+  handleTextMenu
 );
 
 Cosmo(
@@ -65,28 +75,5 @@ Cosmo(
     fromMe: true,
     dontAddCommandList: true
   },
-  async (message) => {
-    try {
-      const jid = message.jid || message.chat || message.key?.remoteJid || '';
-      if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter')) return false;
-
-      const body = (message.body || message.text || '').trim();
-      if (!/^(?:⚡\s*)?menu$/i.test(body)) return false;
-
-      await sendStyleMenu(message);
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
+  handleTextMenu
 );
-
-module.exports = {
-  command: ['⚡menu', 'rfkmenu'],
-  pattern: '⚡menu',
-  desc: 'Send custom RFK style menu',
-  category: 'core',
-  execute: sendStyleMenu,
-  run: sendStyleMenu,
-  on: sendStyleMenu
-};
