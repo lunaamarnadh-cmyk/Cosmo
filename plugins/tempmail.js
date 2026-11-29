@@ -66,32 +66,57 @@ async function fetchMessageDetail(token, msgId) {
   });
 }
 
-async function runTempMail(sock, m, extra = {}) {
-  const chatId = m?.chat || m?.key?.remoteJid;
-  if (!chatId || !sock || typeof sock.sendMessage !== 'function') return;
+async function sendText(message, text) {
+  if (typeof message.reply === 'function') {
+    return await message.reply(text);
+  }
+  const jid = message.jid || message.chat || message.key?.remoteJid;
+  if (message.sock && typeof message.sock.sendMessage === 'function' && jid) {
+    return await message.sock.sendMessage(jid, { text }, { quoted: message.msg || message });
+  }
+}
 
-  const bodyText = String(
-    extra.body ||
-    m?.message?.conversation ||
-    m?.message?.extendedTextMessage?.text ||
-    ''
-  ).trim();
+Cosmo(
+  {
+    pattern: 'tempmail',
+    fromMe: false,
+    desc: 'Generate temporary email address',
+    type: 'tools'
+  },
+  async (message) => {
+    const chatId = message.jid || message.chat || message.key?.remoteJid;
+    try {
+      await sendText(message, '⏳ Temp Mail തയ്യാറാക്കുന്നു...');
+      const created = await createTempMail();
+      sessions.set(created.address.toLowerCase(), { ...created, chatId });
 
-  const parts = bodyText.split(/\s+/);
-  const cmd = (parts[0] || '').toLowerCase();
-  const arg1 = (parts[1] || '').trim();
-
-  const reply = async (text) => {
-    if (typeof extra.reply === 'function') {
-      await extra.reply(text);
-    } else {
-      await sock.sendMessage(chatId, { text }, { quoted: m });
+      await sendText(
+        message,
+        `*RFKBOT Temp Mail Created*\n\n` +
+        `📧 *Email:* \`${created.address}\`\n` +
+        `🔑 *Password:* \`${created.password}\`\n\n` +
+        `മെയിലുകൾ/OTP പരിശോധിക്കാൻ *.checkmail* എന്ന് അയക്കുക.`
+      );
+    } catch (err) {
+      await sendText(message, `❌ Temp Mail Error: ${err.message || err}`);
     }
-  };
+  }
+);
 
-  try {
-    if (cmd.endsWith('checkmail') || cmd.endsWith('inbox') || arg1.toLowerCase() === 'check') {
-      const targetEmail = arg1.includes('@') ? arg1.toLowerCase() : null;
+Cosmo(
+  {
+    pattern: 'checkmail',
+    fromMe: false,
+    desc: 'Check latest temporary email messages',
+    type: 'tools'
+  },
+  async (message) => {
+    const chatId = message.jid || message.chat || message.key?.remoteJid;
+    const rawBody = String(message.body || message.text || '').trim();
+    const arg1 = rawBody.split(/\s+/)[1]?.trim();
+
+    try {
+      const targetEmail = arg1 && arg1.includes('@') ? arg1.toLowerCase() : null;
       let session = null;
 
       if (targetEmail && sessions.has(targetEmail)) {
@@ -106,13 +131,13 @@ async function runTempMail(sock, m, extra = {}) {
       }
 
       if (!session?.token) {
-        await reply('Active Temp Mail കാണുന്നില്ല.\nപുതിയത് ഉണ്ടാക്കാൻ *.tempmail* എന്ന് അയക്കുക.');
+        await sendText(message, 'Active Temp Mail കാണുന്നില്ല.\nപുതിയത് ഉണ്ടാക്കാൻ *.tempmail* എന്ന് അയക്കുക.');
         return;
       }
 
       const msgs = await fetchMessages(session.token);
       if (!msgs.length) {
-        await reply(`*Temp Mail Inbox*\nEmail: \`${session.address}\`\n\nപുതിയ മെയിലുകൾ ഒന്നും വന്നിട്ടില്ല.`);
+        await sendText(message, `*Temp Mail Inbox*\nEmail: \`${session.address}\`\n\nപുതിയ മെയിലുകൾ ഒന്നും വന്നിട്ടില്ല.`);
         return;
       }
 
@@ -126,7 +151,8 @@ async function runTempMail(sock, m, extra = {}) {
       const subject = detail.subject || latest.subject || '(No Subject)';
       const bodyPreview = (detail.text || detail.intro || latest.intro || '').trim().slice(0, 800) || '(Empty)';
 
-      await reply(
+      await sendText(
+        message,
         `*Temp Mail Latest Message*\n` +
         `To: \`${session.address}\`\n` +
         `From: ${fromAddr}\n` +
@@ -134,30 +160,8 @@ async function runTempMail(sock, m, extra = {}) {
         `Total Messages: ${msgs.length}\n\n` +
         `${bodyPreview}`
       );
-      return;
+    } catch (err) {
+      await sendText(message, `❌ Check Mail Error: ${err.message || err}`);
     }
-
-    await reply('⏳ Temp Mail തയ്യാറാക്കുന്നു...');
-    const created = await createTempMail();
-    sessions.set(created.address.toLowerCase(), { ...created, chatId });
-
-    await reply(
-      `*RFKBOT Temp Mail Created*\n\n` +
-      `📧 *Email:* \`${created.address}\`\n` +
-      `🔑 *Password:* \`${created.password}\`\n\n` +
-      `മെയിലുകൾ/OTP പരിശോധിക്കാൻ *.checkmail* എന്ന് അയക്കുക.`
-    );
-  } catch (err) {
-    await reply(`❌ Temp Mail Error: ${err.message || err}`);
   }
-}
-
-module.exports = {
-  command: ['tempmail', 'tmail', 'checkmail', 'inbox'],
-  pattern: 'tempmail',
-  desc: 'Generate temporary email and check inbox',
-  category: 'tools',
-  execute: runTempMail,
-  run: runTempMail,
-  on: runTempMail
-};
+);
