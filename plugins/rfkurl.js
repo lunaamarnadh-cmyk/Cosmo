@@ -1,7 +1,6 @@
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
 const crypto = require('crypto');
+const https = require('https');
+const path = require('path');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 
 async function getMediaBuffer(message) {
@@ -44,22 +43,87 @@ async function getMediaBuffer(message) {
   return null;
 }
 
-async function uploadToCatbox(buffer, ext, mime) {
-  const form = new FormData();
-  form.append('reqtype', 'fileupload');
-  const fileName = `rfk_${crypto.randomBytes(4).toString('hex')}.${ext}`;
-  const blob = new Blob([buffer], { type: mime });
-  form.append('fileToUpload', blob, fileName);
+function postMultipart({ hostname, path: reqPath, fieldName, fileName, mime, buffer, extraFields = {} }) {
+  return new Promise((resolve, reject) => {
+    const boundary = '----RFKBoundary' + crypto.randomBytes(12).toString('hex');
+    const parts = [];
 
-  const res = await fetch('https://catbox.moe/user/api.php', {
-    method: 'POST',
-    body: form
+    for (const [k, v] of Object.entries(extraFields)) {
+      parts.push(
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`
+        )
+      );
+    }
+
+    parts.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${fieldName}"; filename="${fileName}"\r\nContent-Type: ${mime}\r\n\r\n`
+      )
+    );
+    parts.push(buffer);
+    parts.push(Buffer.from(`\r\n--${boundary}--\r\n`));
+
+    const body = Buffer.concat(parts);
+
+    const req = https.request(
+      {
+        hostname,
+        path: reqPath,
+        method: 'POST',
+        timeout: 30000,
+        headers: {
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          'Content-Length': body.length,
+          'User-Agent': 'Mozilla/5.0'
+        }
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => (data += chunk));
+        res.on('end', () => {
+          const trimmed = data.trim();
+          if (res.statusCode >= 200 && res.statusCode < 300 && trimmed.startsWith('http')) {
+            resolve(trimmed);
+          } else {
+            reject(new Error(`${hostname} (${res.statusCode}): ${trimmed || 'Empty response'}`));
+          }
+        });
+      }
+    );
+
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error(`${hostname}: Request timeout`));
+    });
+    req.on('error', (err) => reject(err));
+    req.write(body);
+    req.end();
   });
-  const text = (await res.text()).trim();
-  if (!res.ok || !text.startsWith('http')) {
-    throw new Error(text || `Catbox HTTP ${res.status}`);
+}
+
+async function uploadMedia(buffer, ext, mime) {
+  const fileName = `rfk_${crypto.randomBytes(4).toString('hex')}.${ext}`;
+  try {
+    return await postMultipart({
+      hostname: 'catbox.moe',
+      path: '/user/api.php',
+      fieldName: 'fileToUpload',
+      fileName,
+      mime,
+      buffer,
+      extraFields: { reqtype: 'fileupload' }
+    });
+  } catch (_) {
+    return await postMultipart({
+      hostname: '0x0.st',
+      path: '/',
+      fieldName: 'file',
+      fileName,
+      mime,
+      buffer
+    });
   }
-  return text;
 }
 
 async function sendText(message, text) {
@@ -85,13 +149,13 @@ Cosmo(
       if (!media || !media.buffer?.length) {
         await sendText(
           message,
-          'ഒരു ഇമേജ്, വീഡിയോ, ഓഡിയോ അല്ലെങ്കിൽ ഫയലിന് **reply** ആയി *.rurl* എന്ന് അയക്കുക.'
+          'ഒരു ഇമേജ്, വീഡിയോ, ഓഡിയോ അല്ലെങ്കിൽ ഫയലിന് *reply* ആയി *.uploadurl* എന്ന് അയക്കുക.'
         );
         return;
       }
 
       await sendText(message, '⏳ URL ജനറേറ്റ് ചെയ്യുന്നു...');
-      const url = await uploadToCatbox(media.buffer, media.ext, media.mime);
+      const url = await uploadMedia(media.buffer, media.ext, media.mime);
 
       await sendText(
         message,
