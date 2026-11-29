@@ -71,11 +71,12 @@ function postMultipart({ hostname, path: reqPath, fieldName, fileName, mime, buf
         hostname,
         path: reqPath,
         method: 'POST',
+        family: 4,
         timeout: 30000,
         headers: {
           'Content-Type': `multipart/form-data; boundary=${boundary}`,
           'Content-Length': body.length,
-          'User-Agent': 'Mozilla/5.0'
+          'User-Agent': 'curl/8.5.0'
         }
       },
       (res) => {
@@ -94,9 +95,9 @@ function postMultipart({ hostname, path: reqPath, fieldName, fileName, mime, buf
 
     req.on('timeout', () => {
       req.destroy();
-      reject(new Error(`${hostname}: Request timeout`));
+      reject(new Error(`${hostname}: timeout`));
     });
-    req.on('error', (err) => reject(err));
+    req.on('error', (err) => reject(new Error(`${hostname}: ${err.message || err.code || err}`)));
     req.write(body);
     req.end();
   });
@@ -104,26 +105,47 @@ function postMultipart({ hostname, path: reqPath, fieldName, fileName, mime, buf
 
 async function uploadMedia(buffer, ext, mime) {
   const fileName = `rfk_${crypto.randomBytes(4).toString('hex')}.${ext}`;
-  try {
-    return await postMultipart({
-      hostname: 'catbox.moe',
-      path: '/user/api.php',
-      fieldName: 'fileToUpload',
-      fileName,
-      mime,
-      buffer,
-      extraFields: { reqtype: 'fileupload' }
-    });
-  } catch (_) {
-    return await postMultipart({
-      hostname: '0x0.st',
-      path: '/',
-      fieldName: 'file',
-      fileName,
-      mime,
-      buffer
-    });
+  const targets = [
+    () =>
+      postMultipart({
+        hostname: 'catbox.moe',
+        path: '/user/api.php',
+        fieldName: 'fileToUpload',
+        fileName,
+        mime,
+        buffer,
+        extraFields: { reqtype: 'fileupload' }
+      }),
+    () =>
+      postMultipart({
+        hostname: 'litterbox.catbox.moe',
+        path: '/resources/internals/api.php',
+        fieldName: 'fileToUpload',
+        fileName,
+        mime,
+        buffer,
+        extraFields: { reqtype: 'fileupload', time: '72h' }
+      }),
+    () =>
+      postMultipart({
+        hostname: '0x0.st',
+        path: '/',
+        fieldName: 'file',
+        fileName,
+        mime,
+        buffer
+      })
+  ];
+
+  const errors = [];
+  for (const fn of targets) {
+    try {
+      return await fn();
+    } catch (e) {
+      errors.push(e.message || String(e));
+    }
   }
+  throw new Error(errors.join(' | '));
 }
 
 async function sendText(message, text) {
