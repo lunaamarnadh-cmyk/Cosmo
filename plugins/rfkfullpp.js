@@ -58,68 +58,6 @@ async function makeSquareFullDP(buffer) {
   } catch (_) {}
 
   return buffer;
-
-cat << 'EOF' > plugins/rfkfullpp.js
-const { downloadContentFromMessage, jidNormalizedUser } = require('@whiskeysockets/baileys');
-
-async function getImageBuffer(message) {
-  const candidates = [
-    message.quoted?.message || message.quoted?.msg?.message,
-    message.msg?.message?.extendedTextMessage?.contextInfo?.quotedMessage,
-    message.msg?.message,
-    message.message
-  ].filter(Boolean);
-
-  for (const container of candidates) {
-    const node = container.imageMessage;
-    if (node) {
-      const stream = await downloadContentFromMessage(node, 'image');
-      const chunks = [];
-      for await (const chunk of stream) {
-        chunks.push(chunk);
-      }
-      return Buffer.concat(chunks);
-    }
-  }
-  return null;
-}
-
-async function makeSquareFullDP(buffer) {
-  try {
-    const sharp = require('sharp');
-    const meta = await sharp(buffer).metadata();
-    const size = Math.max(meta.width || 640, meta.height || 640);
-
-    const bg = await sharp(buffer)
-      .resize(size, size, { fit: 'cover' })
-      .blur(25)
-      .toBuffer();
-
-    const fg = await sharp(buffer)
-      .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-      .toBuffer();
-
-    return await sharp(bg)
-      .composite([{ input: fg }])
-      .jpeg({ quality: 92 })
-      .toBuffer();
-  } catch (_) {}
-
-  try {
-    const Jimp = require('jimp');
-    const img = await Jimp.read(buffer);
-    const w = img.bitmap.width;
-    const h = img.bitmap.height;
-    const size = Math.max(w, h);
-
-    const bg = img.clone().cover(size, size).blur(20);
-    const fg = img.clone().contain(size, size);
-    bg.composite(fg, 0, 0);
-
-    return await bg.quality(92).getBufferAsync(Jimp.MIME_JPEG);
-  } catch (_) {}
-
-  return buffer;
 }
 
 async function sendText(message, text) {
