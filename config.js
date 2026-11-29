@@ -53,7 +53,7 @@ const config = {
 
   /* ---------- Live values (the owner can change these at runtime) ---------- */
   get PREFIX() {
-    return (env.PREFIX ?? '.').trim() || '.';
+    return (env.PREFIX ?? 'false').trim() || 'false';
   },
   get MODE() {
     return String(env.MODE || 'public').toLowerCase() === 'private' ? 'private' : 'public';
