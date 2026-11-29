@@ -1,5 +1,4 @@
 const lib = require('../lib/');
-const isPrivate = typeof lib.isPrivate !== 'undefined' ? lib.isPrivate : false;
 
 async function sendMenuText(message, text) {
   if (typeof message.reply === 'function') {
@@ -34,22 +33,41 @@ function buildCustomMenu(senderName) {
 Cosmo(
   {
     on: 'text',
-    fromMe: isPrivate,
+    fromMe: false,
     dontAddCommandList: true
   },
   async (message) => {
     try {
-      if (message.isBot) return false;
-      const body = (
-        message.body ||
-        message.msg?.message?.conversation ||
-        message.msg?.message?.extendedTextMessage?.text ||
-        ''
-      ).trim();
+      const jid = message.jid || message.chat || message.key?.remoteJid || '';
+      if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter')) return false;
 
+      const body = (message.body || message.text || '').trim();
       if (!/^menu$/i.test(body)) return false;
 
       const senderName = message.pushName || message.senderName || 'User';
+      await sendMenuText(message, buildCustomMenu(senderName));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+);
+
+Cosmo(
+  {
+    on: 'text',
+    fromMe: true,
+    dontAddCommandList: true
+  },
+  async (message) => {
+    try {
+      const jid = message.jid || message.chat || message.key?.remoteJid || '';
+      if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter')) return false;
+
+      const body = (message.body || message.text || '').trim();
+      if (!/^menu$/i.test(body)) return false;
+
+      const senderName = message.pushName || message.senderName || 'RFK';
       await sendMenuText(message, buildCustomMenu(senderName));
       return true;
     } catch (_) {
