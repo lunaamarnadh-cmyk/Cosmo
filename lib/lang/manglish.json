@@ -780,5 +780,6 @@
     "API_ERROR": "The download service returned an error. Please try again later.",
     "FAILED": "*Download failed: {v1}*",
     "NO_LINK_SHORT": "No download link found."
-  }
+  },
+  "RFKBOT_QUICK_MANUAL_MENU_OPEN": "╭───『 *𝘙𝘍𝘒 𝘉𝘖𝘛 𝘔𝘖𝘋𝘚* 』───╮\n│ ⚡ *Quick Menu*\n╰────────────────────╯\n\n• *{p}menu* — Full command list kaanam\n• *{p}ping* — Bot latency check cheyyam\n• *{p}play* — Song download cheyyam\n• *{p}sticker* — Sticker undakkam\n• *{p}ai* — AI-yodu chodhikkam\n• *{p}rank* — Level & XP nokkam\n• *{p}tagall* — Members-ine mention cheyyam\n\n👑 *RFK CHEKUTHAAN*"
 }
