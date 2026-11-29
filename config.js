@@ -26,6 +26,7 @@ const config = {
   ALIVE_NAME: env.ALIVE_NAME || env.BOT_NAME || 'Cosmo-Bot',
   ALIVE_OWNER: env.ALIVE_OWNER || env.BOT_OWNER || 'Cosmo',
   ALIVE_MEDIA: env.ALIVE_MEDIA || '',
+  MENU_VIDEO: env.MENU_VIDEO || 'https://lokixer.onrender.com/file/hrywmlezviqge.mp4',
 
   /* ---------- Stickers ---------- */
   STICKER_PACK: env.STICKER_PACK || 'Cosmo-Bot',
