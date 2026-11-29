@@ -1,21 +1,22 @@
-const start = Date.now();
+async function runPing(sock, m, extra = {}) {
+  const start = Date.now();
+  const chatId = m?.chat || m?.key?.remoteJid;
+  if (typeof extra.reply === 'function') {
+    await extra.reply('RFK BT');
+    return;
+  }
+  if (sock && typeof sock.sendMessage === 'function' && chatId) {
+    const latency = Date.now() - start;
+    await sock.sendMessage(chatId, { text: `RFK BT\nLatency: ${latency}ms` }, { quoted: m });
+  }
+}
 
 module.exports = {
   command: ['ping'],
   pattern: 'ping',
-  desc: 'Check RFK BT response and speed',
+  desc: 'RFK BT ping command',
   category: 'core',
-  async execute(sock, m, extra = {}) {
-    const t0 = Date.now();
-    const sent = await (extra.reply
-      ? extra.reply('RFK BT')
-      : sock.sendMessage(m.chat || m.key?.remoteJid, { text: 'RFK BT' }, { quoted: m }));
-    const latency = Date.now() - t0;
-    const finalText = `RFK BT\nSpeed: ${latency} ms`;
-    if (extra.edit) {
-      await extra.edit(sent, finalText);
-    } else if (sent?.key) {
-      await sock.sendMessage(m.chat || m.key?.remoteJid, { text: finalText, edit: sent.key });
-    }
-  }
+  execute: runPing,
+  run: runPing,
+  on: runPing
 };
