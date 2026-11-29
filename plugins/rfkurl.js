@@ -74,7 +74,7 @@ async function sendText(message, text) {
 
 Cosmo(
   {
-    pattern: 'rurl',
+    pattern: 'uploadurl',
     fromMe: false,
     desc: 'Upload replied or attached media to direct URL',
     type: 'tools'
