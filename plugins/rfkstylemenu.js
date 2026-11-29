@@ -1,16 +1,13 @@
 const config = require('../config');
+const lib = require('../lib/');
 
-async function sendStyleMenu(m, sock, chatId) {
-  const targetChat = chatId || m?.key?.remoteJid || m?.jid || m?.chat;
-  const client = sock || m?.sock || m?.client;
-  if (!client || typeof client.sendMessage !== 'function' || !targetChat) return;
-
+function buildStyleMenu(senderName) {
   const ownerName = config.BOT_OWNER || 'RFK BOT MODS';
   const botName = config.BOT_NAME || 'RFK COSMO';
-  const menuText = [
+  return [
     `╭───『 *⚡ ${botName} MENU* 』───╮`,
+    `│ *User  :* ${senderName}`,
     `│ *Owner :* ${ownerName}`,
-    `│ *Style :* Custom Menu`,
     `╰─────────────────────────╯`,
     ``,
     `💬 *Comment*`,
@@ -24,13 +21,69 @@ async function sendStyleMenu(m, sock, chatId) {
     ``,
     `— *${ownerName}*`
   ].join('\n');
-
-  await client.sendMessage(targetChat, { text: menuText }, { quoted: m });
 }
 
+async function sendStyleMenu(message, sock, chatId) {
+  const targetChat = chatId || message?.jid || message?.chat || message?.key?.remoteJid;
+  const client = sock || message?.sock || message?.client;
+  const senderName = message?.pushName || message?.senderName || 'RFK';
+  const menuText = buildStyleMenu(senderName);
+
+  if (typeof message?.reply === 'function') {
+    return await message.reply(menuText);
+  }
+  if (client && typeof client.sendMessage === 'function' && targetChat) {
+    return await client.sendMessage(targetChat, { text: menuText }, { quoted: message?.msg || message });
+  }
+}
+
+Cosmo(
+  {
+    on: 'text',
+    fromMe: false,
+    dontAddCommandList: true
+  },
+  async (message) => {
+    try {
+      const jid = message.jid || message.chat || message.key?.remoteJid || '';
+      if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter')) return false;
+
+      const body = (message.body || message.text || '').trim();
+      if (!/^(?:⚡\s*)?menu$/i.test(body)) return false;
+
+      await sendStyleMenu(message);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+);
+
+Cosmo(
+  {
+    on: 'text',
+    fromMe: true,
+    dontAddCommandList: true
+  },
+  async (message) => {
+    try {
+      const jid = message.jid || message.chat || message.key?.remoteJid || '';
+      if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter')) return false;
+
+      const body = (message.body || message.text || '').trim();
+      if (!/^(?:⚡\s*)?menu$/i.test(body)) return false;
+
+      await sendStyleMenu(message);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+);
+
 module.exports = {
-  command: ['menu'],
-  pattern: 'menu',
+  command: ['⚡menu', 'rfkmenu'],
+  pattern: '⚡menu',
   desc: 'Send custom RFK style menu',
   category: 'core',
   execute: sendStyleMenu,
