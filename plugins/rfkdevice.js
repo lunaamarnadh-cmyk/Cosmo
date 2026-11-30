@@ -1,3 +1,5 @@
+const config = require('../config');
+
 function guessDeviceFromId(msgId) {
   if (!msgId || typeof msgId !== 'string') return 'Unknown';
   if (msgId.startsWith('3EB0')) return 'iOS / WhatsApp Web / Baileys Bot';
@@ -6,36 +8,33 @@ function guessDeviceFromId(msgId) {
   return 'Standard WhatsApp Client';
 }
 
-async function checkDevice(message) {
+async function replyDeviceInfo(message) {
   const jid = message?.jid || message?.chat || message?.key?.remoteJid || '';
   if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter')) return false;
 
-  const quotedMsg =
-    message?.msg?.message?.extendedTextMessage?.contextInfo?.quotedMessage ||
-    message?.quoted ||
-    null;
-
-  const stanzaId =
+  const quotedStanza =
     message?.msg?.message?.extendedTextMessage?.contextInfo?.stanzaId ||
+    message?.quoted?.key?.id ||
+    message?.reply_message?.key?.id ||
     message?.key?.id ||
     'N/A';
 
-  const sender =
+  const quotedSender =
     message?.msg?.message?.extendedTextMessage?.contextInfo?.participant ||
+    message?.quoted?.participant ||
+    message?.reply_message?.sender ||
     message?.participant ||
     message?.sender ||
-    message?.key?.participant ||
-    message?.from ||
+    message?.jid ||
     'Unknown';
 
-  const deviceHint = guessDeviceFromId(stanzaId);
-
+  const hint = guessDeviceFromId(quotedStanza);
   const text = [
     `╭───『 *📱 DEVICE INFO* 』───╮`,
-    `│ *Sender :* ${sender}`,
-    `│ *Msg ID :* ${stanzaId}`,
-    `│ *Hint   :* ${deviceHint}`,
-    `│ *Note   :* Exact phone model is hidden by WhatsApp`,
+    `│ *Sender :* ${quotedSender}`,
+    `│ *Msg ID :* ${quotedStanza}`,
+    `│ *Hint   :* ${hint}`,
+    `│ *Note   :* Exact model is hidden by WhatsApp`,
     `╰───────────────────────────╯`
   ].join('\n');
 
@@ -53,42 +52,53 @@ async function checkDevice(message) {
   return false;
 }
 
-Cosmo(
-  {
-    on: 'text',
-    fromMe: false,
-    dontAddCommandList: true
-  },
-  async (message) => {
-    const body = String(
-      message?.body ||
-      message?.text ||
-      message?.msg?.conversation ||
-      message?.msg?.extendedTextMessage?.text ||
-      ''
-    ).trim();
+if (typeof Cosmo === 'function') {
+  Cosmo(
+    {
+      on: 'text',
+      fromMe: false,
+      dontAddCommandList: true
+    },
+    async (message) => {
+      const body = String(
+        message?.body ||
+        message?.text ||
+        message?.msg?.conversation ||
+        message?.msg?.extendedTextMessage?.text ||
+        ''
+      ).trim();
 
-    if (!/^[.!/#?]?device$/i.test(body)) return false;
-    return await checkDevice(message);
-  }
-);
+      if (!/^[.!/#?]?device$/i.test(body)) return false;
+      return await replyDeviceInfo(message);
+    }
+  );
 
-Cosmo(
-  {
-    on: 'text',
-    fromMe: true,
-    dontAddCommandList: true
-  },
-  async (message) => {
-    const body = String(
-      message?.body ||
-      message?.text ||
-      message?.msg?.conversation ||
-      message?.msg?.extendedTextMessage?.text ||
-      ''
-    ).trim();
+  Cosmo(
+    {
+      on: 'text',
+      fromMe: true,
+      dontAddCommandList: true
+    },
+    async (message) => {
+      const body = String(
+        message?.body ||
+        message?.text ||
+        message?.msg?.conversation ||
+        message?.msg?.extendedTextMessage?.text ||
+        ''
+      ).trim();
 
-    if (!/^[.!/#?]?device$/i.test(body)) return false;
-    return await checkDevice(message);
-  }
-);
+      if (!/^[.!/#?]?device$/i.test(body)) return false;
+      return await replyDeviceInfo(message);
+    }
+  );
+}
+
+module.exports = {
+  command: ['device'],
+  pattern: 'device',
+  desc: 'Check message device hint',
+  category: 'core',
+  execute: replyDeviceInfo,
+  run: replyDeviceInfo
+};
