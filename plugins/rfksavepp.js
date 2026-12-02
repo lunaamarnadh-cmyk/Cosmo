@@ -90,7 +90,7 @@ Cosmo(
       const sock = message.sock || message.client;
       const chatJid = message.jid || message.chat || message.key?.remoteJid;
       if (!sock || typeof sock.profilePictureUrl !== 'function' || !chatJid) {
-        await sendText(message, '❌ Bot socket ലഭ്യമല്ല.');
+        await sendText(message, '❌ Bot socket not available.');
         return;
       }
 
@@ -98,7 +98,7 @@ Cosmo(
       if (!targetJid) {
         await sendText(
           message,
-          'ഒരു മെസ്സേജിന് *reply* ആയി, അല്ലെങ്കിൽ നമ്പർ/mention ഒപ്പം *.savepp* എന്ന് അയക്കുക.\n\n*ഉദാഹരണം:*\n• *.savepp* (ചാറ്റിലോ reply ചെയ്ത മെസ്സേജിലോ)\n• *.savepp 919876543210*'
+      return await sendText(message, '❌ Reply to a message, or send *.savepp* with a number/mention.\n\n*Example:*\n• *.savepp* (reply to a message in chat)\n• *.savepp 919876543210*');
         );
         return;
       }
