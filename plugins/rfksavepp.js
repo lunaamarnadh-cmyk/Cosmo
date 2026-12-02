@@ -103,7 +103,7 @@ Cosmo(
         return;
       }
 
-      await sendText(message, '⏳ പ്രൊഫൈൽ ഫോട്ടോ എടുക്കുന്നു...');
+      await sendText(message, '⏳ Fetching profile picture...');
 
       let ppUrl = null;
       try {
@@ -113,7 +113,7 @@ Cosmo(
       }
 
       if (!ppUrl) {
-        await sendText(message, '❌ ഈ അക്കൗണ്ടിന്റെ/ഗ്രൂപ്പിന്റെ പ്രൊഫൈൽ ഫോട്ടോ ലഭ്യമല്ല (അല്ലെങ്കിൽ പ്രൈവറ്റ് ആണ്).');
+        await sendText(message, '❌ Profile picture not available for this account/group (or it may be private).');
         return;
       }
 
