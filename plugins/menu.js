@@ -4,22 +4,32 @@ async function sendVideoMenu(sock, m, extra = {}) {
   const chatId = m?.chat || m?.key?.remoteJid;
   if (!chatId || !sock || typeof sock.sendMessage !== 'function') return;
 
-  const botName = config.BOT_NAME || 'RFKBOT';
-  const ownerName = config.BOT_OWNER || 'RFK MOS';
-  const prefix = typeof config.PREFIX === 'string' ? config.PREFIX : '.';
-  const mode = typeof config.MODE === 'string' ? config.MODE : 'private';
+  const botName = config.BOT_NAME || 'RFK BOT';
+  const ownerName = config.BOT_OWNER || 'RFK CHEKUTHAAN';
+  const rawPrefix = typeof config.PREFIX === 'string' ? config.PREFIX : '';
+  const isNonePrefix = !rawPrefix || rawPrefix.trim().toLowerCase() === 'none';
+  const displayPrefix = isNonePrefix ? 'NONE' : rawPrefix.trim();
+  const cmdPrefix = isNonePrefix ? '' : rawPrefix.trim();
+  const mode = typeof config.MODE === 'string' ? config.MODE.toUpperCase() : 'PRIVATE';
   const videoUrl = config.MENU_VIDEO || 'https://lokixer.onrender.com/file/hrywmlezviqge.mp4';
 
   const caption = [
-    `*[ ${botName} ]*`,
-    `Owner : ${ownerName}`,
-    `Prefix : ${prefix}`,
-    `Mode : ${mode}`,
+    `╭───❖ *${botName}* ❖───╮`,
+    `│ 👑 *Owner*  : ${ownerName}`,
+    `│ ⚡ *Mode*   : ${mode}`,
+    `│ 🔤 *Prefix* : ${displayPrefix}`,
+    `╰─────────────────────╯`,
     ``,
-    `• ${prefix}menu`,
-    `• ${prefix}ping`,
-    `• ${prefix}alive`,
-    `• ${prefix}owner`
+    `✦ *RFK BOT COMMANDS* ✦`,
+    `  ▸ ${cmdPrefix}menu`,
+    `  ▸ ${cmdPrefix}rmenu`,
+    `  ▸ ${cmdPrefix}ping`,
+    `  ▸ ${cmdPrefix}alive`,
+    `  ▸ ${cmdPrefix}owner`,
+    `  ▸ ${cmdPrefix}autostatus on`,
+    `  ▸ ${cmdPrefix}autostatus off`,
+    ``,
+    `> *Powered by RFK BOT*`
   ].join('\n');
 
   await sock.sendMessage(
@@ -36,7 +46,7 @@ async function sendVideoMenu(sock, m, extra = {}) {
 module.exports = {
   command: ['rmenu'],
   pattern: 'rmenu',
-  desc: 'Send RFKBOT menu with video',
+  desc: 'Send RFK BOT menu with video',
   category: 'core',
   execute: sendVideoMenu,
   run: sendVideoMenu,
