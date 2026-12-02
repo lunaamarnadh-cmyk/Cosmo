@@ -1,4 +1,37 @@
+const fs = require("fs");
+const path = require("path");
+const os = require("os");
+const { exec } = require("child_process");
 const axios = require("axios");
+
+function convertToWebpSticker(imgBuffer) {
+    const tmpDir = os.tmpdir();
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const inPath = path.join(tmpDir, `${id}_in.img`);
+    const outPath = path.join(tmpDir, `${id}_out.webp`);
+
+    fs.writeFileSync(inPath, imgBuffer);
+
+    return new Promise((resolve, reject) => {
+        exec(
+            `ffmpeg -y -i "${inPath}" -vf "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000" -c:v libwebp -lossless 0 -compression_level 4 -q:v 75 -loop 0 -preset default -an -vsync 0 "${outPath}"`,
+            (err) => {
+                try { fs.unlinkSync(inPath); } catch {}
+                if (err) {
+                    try { fs.unlinkSync(outPath); } catch {}
+                    return reject(err);
+                }
+                try {
+                    const webpBuf = fs.readFileSync(outPath);
+                    try { fs.unlinkSync(outPath); } catch {}
+                    resolve(webpBuf);
+                } catch (readErr) {
+                    reject(readErr);
+                }
+            }
+        );
+    });
+}
 
 Cosmo(
     {
@@ -186,21 +219,23 @@ Cosmo(
                 return await reply(`*API did not return an image.* (${contentType || "no content-type"})`);
             }
 
-            const buffer = Buffer.from(response.data);
-            if (!buffer.length) {
+            const imgBuffer = Buffer.from(response.data);
+            if (!imgBuffer.length) {
                 return await reply("*Image generation failed (empty buffer).*");
             }
 
-            const packname = (match && match.trim()) || "RFK MODS";
+            let webpBuffer;
+            try {
+                webpBuffer = await convertToWebpSticker(imgBuffer);
+            } catch (convErr) {
+                return await reply(`*WebP Conversion Error:* ${convErr.message}`);
+            }
 
             try {
-                if (typeof message.send === "function") {
-                    return await message.send(buffer, { packname }, "sticker");
-                }
                 if (sock && jid) {
                     return await sock.sendMessage(
                         jid,
-                        { sticker: buffer },
+                        { sticker: webpBuffer },
                         { quoted: msg }
                     );
                 }
