@@ -1,6 +1,6 @@
 Cosmo(
     {
-        pattern: "repo",
+        pattern: "gitrepo",
         fromMe: false,
         desc: "Show Cosmo GitHub repository link",
         type: "info"
@@ -22,7 +22,7 @@ Cosmo(
                 "• *Creator:* RFK";
             return await reply(text);
         } catch (err) {
-            console.error("[REPO]", err);
+            console.error("[GITREPO]", err);
             return await reply(`*Failed to send repo:* ${err.message}`);
         }
     }
