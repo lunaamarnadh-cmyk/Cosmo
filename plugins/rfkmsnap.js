@@ -161,46 +161,55 @@ Cosmo(
                 }
             );
 
-            const response = await axios.get(
-                "https://anonyyy-x.vercel.app/api/wamsg",
-                {
-                    params: {
-                        name: finalName,
-                        message: String(text).trim(),
-                        time,
-                        pp: pp || ""
-                    },
-                    responseType: "arraybuffer",
-                    timeout: 30000,
-                    maxContentLength: 5 * 1024 * 1024
-                }
-            );
+            let response;
+            try {
+                response = await axios.get(
+                    "https://anonyyy-x.vercel.app/api/wamsg",
+                    {
+                        params: {
+                            name: finalName,
+                            message: String(text).trim(),
+                            time,
+                            pp: pp || ""
+                        },
+                        responseType: "arraybuffer",
+                        timeout: 30000,
+                        maxContentLength: 5 * 1024 * 1024
+                    }
+                );
+            } catch (apiErr) {
+                return await reply(`*API Error:* ${apiErr.response?.status || apiErr.message}`);
+            }
 
-            if (!response.headers["content-type"]?.includes("image/")) {
-                return await reply("*API did not return an image.*");
+            const contentType = response.headers["content-type"] || "";
+            if (!contentType.includes("image/")) {
+                return await reply(`*API did not return an image.* (${contentType || "no content-type"})`);
             }
 
             const buffer = Buffer.from(response.data);
             if (!buffer.length) {
-                return await reply("*Image generation failed.*");
+                return await reply("*Image generation failed (empty buffer).*");
             }
 
             const packname = (match && match.trim()) || "RFK MODS";
 
-            if (typeof message.send === "function") {
-                return await message.send(buffer, { packname }, "sticker");
-            }
-
-            if (sock && jid) {
-                return await sock.sendMessage(
-                    jid,
-                    { sticker: buffer },
-                    { quoted: msg }
-                );
+            try {
+                if (typeof message.send === "function") {
+                    return await message.send(buffer, { packname }, "sticker");
+                }
+                if (sock && jid) {
+                    return await sock.sendMessage(
+                        jid,
+                        { sticker: buffer },
+                        { quoted: msg }
+                    );
+                }
+            } catch (sendErr) {
+                return await reply(`*Send Sticker Error:* ${sendErr.message}`);
             }
         } catch (error) {
             console.error("[MSNAP]", error);
-            return await reply("*Failed to create message sticker.*");
+            return await reply(`*Failed to create message sticker:* ${error.message}`);
         }
     }
 );
