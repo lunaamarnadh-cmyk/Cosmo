@@ -97,7 +97,6 @@ Cosmo(
       const targetJid = extractTargetJid(message, match);
       if (!targetJid) {
       return await sendText(message, '❌ Reply to a message, or send *.savepp* with a number/mention.\n\n*Example:*\n• *.savepp* (reply to a message in chat)\n• *.savepp 919876543210*');
-        );
         return;
       }
 
