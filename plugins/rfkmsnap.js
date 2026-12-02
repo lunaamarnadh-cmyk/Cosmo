@@ -113,15 +113,6 @@ Cosmo(
                             ? jid
                             : user;
 
-            const digits = String(phoneJid || "")
-                .split("@")[0]
-                .split(":")[0]
-                .replace(/\D/g, "");
-
-            const maskedNumber = digits.length > 6
-                ? `${digits.slice(0, 2)}****${digits.slice(-4)}`
-                : "****";
-
             const getPpUrl = async (targetJid) => {
                 if (!targetJid) return "";
                 if (typeof message.getPP === "function") {
@@ -173,7 +164,7 @@ Cosmo(
                 ? String(lidName).trim()
                 : validName(phoneName)
                     ? String(phoneName).trim()
-                    : maskedNumber;
+                    : "RFK";
 
             const rawTimestamp =
                 quoted.data?.messageTimestamp ||
