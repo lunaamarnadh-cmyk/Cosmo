@@ -1,8 +1,8 @@
 Cosmo(
     {
-        pattern: "tagall",
+        pattern: "tall",
         fromMe: true,
-        desc: "Tag all members in a group without admin restriction",
+        desc: "Tag all group members without admin check",
         type: "group"
     },
     async (message, match) => {
@@ -10,6 +10,9 @@ Cosmo(
             const sock = message.sock || message.client;
             const jid = message.jid || message.chat || message.key?.remoteJid;
             if (!sock || !jid) return;
+            if (typeof message.send === "function") {
+                return await message.send(txt, { quoted: message.msg || message, ...extra });
+            }
             return await sock.sendMessage(
                 jid,
                 { text: txt, ...extra },
@@ -32,46 +35,22 @@ Cosmo(
             }
 
             const mentions = participants
-                .map((p) => p?.id || p?.jid)
+                .map((p) => p?.id || p?.jid || p?.lid)
                 .filter(Boolean);
 
             if (!mentions.length) {
-                return await reply("*No group members found to tag.*");
+                return await reply("*No group members found.*");
             }
 
-            const rawMsg = message.msg?.message || message.message || {};
-            const unwrapped =
-                rawMsg?.ephemeralMessage?.message ||
-                rawMsg?.viewOnceMessage?.message ||
-                rawMsg;
-            const contextInfo =
-                unwrapped?.extendedTextMessage?.contextInfo ||
-                unwrapped?.imageMessage?.contextInfo ||
-                unwrapped?.videoMessage?.contextInfo ||
-                message.contextInfo ||
-                {};
+            const customNote = (match || "").trim();
+            const header = customNote ? `📢 *TAG ALL*\n💬 ${customNote}\n` : `📢 *TAG ALL*\n`;
+            const tags = mentions
+                .map((u) => `• @${String(u).split(":")[0].split("@")[0]}`)
+                .join("\n");
 
-            const quotedText =
-                message.reply_message?.text ||
-                message.reply_message?.body ||
-                contextInfo?.quotedMessage?.conversation ||
-                contextInfo?.quotedMessage?.extendedTextMessage?.text ||
-                "";
-
-            const customNote = (match || "").trim() || String(quotedText || "").trim();
-            const header = customNote
-                ? `📢 *TAG ALL*\n💬 ${customNote}\n`
-                : `📢 *TAG ALL*\n`;
-
-            const listLines = mentions.map((u) => {
-                const num = String(u).split(":")[0].split("@")[0];
-                return `• @${num}`;
-            });
-
-            const fullText = `${header}\n${listLines.join("\n")}`;
-            return await reply(fullText, { mentions });
+            return await reply(`${header}\n${tags}`, { mentions });
         } catch (err) {
-            console.error("[TAGALL]", err);
+            console.error("[TALL]", err);
             return await reply(`*Failed to tag all:* ${err.message}`);
         }
     }
