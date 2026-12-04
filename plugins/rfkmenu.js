@@ -1,44 +1,62 @@
-const config = require('../config');
-
-async function sendVideoMenu(sock, m, extra = {}) {
-  const chatId = m?.chat || m?.key?.remoteJid;
-  if (!chatId || !sock || typeof sock.sendMessage !== 'function') return;
-
-  const botName = config.BOT_NAME || 'RFKBOT';
-  const ownerName = config.BOT_OWNER || 'RFK MOS';
-  const prefix = typeof config.PREFIX === 'string' ? config.PREFIX : '.';
-  const mode = typeof config.MODE === 'string' ? config.MODE : 'private';
-  const videoUrl = config.MENU_VIDEO || 'https://lokixer.onrender.com/file/hrywmlezviqge.mp4';
-
-  const caption = [
-    `*[ ${botName} ]*`,
-    `Owner : ${ownerName}`,
-    `Prefix : ${prefix}`,
-    `Mode : ${mode}`,
-    ``,
-    `• ${prefix}menu`,
-    `• ${prefix}ping`,
-    `• ${prefix}alive`,
-    `• ${prefix}owner`
-  ].join('\n');
-
-  await sock.sendMessage(
-    chatId,
+Cosmo(
     {
-      video: { url: videoUrl },
-      caption,
-      gifPlayback: false
+        pattern: "^(menu|rfk)$",
+        fromMe: false,
+        type: "main",
+        desc: "Custom RFK Menu"
     },
-    { quoted: m }
-  );
-}
+    async (message) => {
+        try {
+            const senderJid = message.sender || message.participant || message.key?.participant || message.key?.remoteJid || "";
+            const senderNum = String(senderJid).split(":")[0].split("@")[0] || "user";
 
-module.exports = {
-  command: ['rmenu'],
-  pattern: 'rmenu',
-  desc: 'Send RFKBOT menu with video',
-  category: 'core',
-  execute: sendVideoMenu,
-  run: sendVideoMenu,
-  on: sendVideoMenu
-};
+            let menuText = `╭━━━〔 ☭ 𝐑𝐅𝐊 𝐌𝐎𝐃𝐒 ☭ 〕━━━╮\n`;
+            menuText += `┃ ☭ *𝐔𝐬𝐞𝐫 :* @${senderNum}\n`;
+            menuText += `┃ ☭ *𝐁𝐨𝐭 :* 乂𝐏𝐑𝐅𝐊 𝐁𝐎𝐓乂\n`;
+            menuText += `╰━━━━━━━━━━━━━━━━━━╯\n\n`;
+
+            const rawCommands = Array.isArray(global.commands)
+                ? global.commands
+                : Array.isArray(global.cmdList)
+                ? global.cmdList
+                : [];
+
+            let cmdList = rawCommands
+                .filter((cmd) => cmd && cmd.pattern && !cmd.dontAddCommandList)
+                .map((cmd) => String(cmd.pattern).replace(/[^a-zA-Z0-9]/g, ""))
+                .filter((name) => name.length > 0 && name !== "menurfk");
+
+            cmdList = [...new Set(cmdList)].sort();
+
+            if (cmdList.length > 0) {
+                cmdList.forEach((cmd) => {
+                    menuText += `☭ .${cmd}\n`;
+                });
+            } else {
+                menuText += `☭ .menu\n☭ .rfk\n☭ .mention\n☭ .ping\n`;
+            }
+
+            menuText += `\n╰━━━〔 ☭ 𝐂𝐘𝐁𝐄𝐑 𝐂𝐇𝐄𝐊𝐔𝐓𝐇𝐀𝐀𝐍 ☭ 〕━━━╯`;
+
+            const sock = message.sock || message.client;
+            const jid = message.jid || message.chat || message.key?.remoteJid;
+            const mentions = senderJid ? [senderJid] : [];
+
+            if (sock && jid) {
+                return await sock.sendMessage(
+                    jid,
+                    { text: menuText, mentions },
+                    { quoted: message.msg || message }
+                );
+            }
+            if (typeof message.send === "function") {
+                return await message.send(menuText, { mentions });
+            }
+            if (typeof message.reply === "function") {
+                return await message.reply(menuText);
+            }
+        } catch (err) {
+            console.error("[RFKMENU ERROR]", err);
+        }
+    }
+);
