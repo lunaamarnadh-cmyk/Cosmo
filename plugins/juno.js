@@ -1,157 +1,157 @@
 
-const crypto = require('crypto');
-const API_BASE = 'https://api.mail.tm';
-const sessions = new Map();
+const axios = require("axios");
 
-async function reqJson(url, options = {}) {
-  const res = await fetch(url, {
-    ...options,
+const sessions = new Map();
+const API = "https://api.mail.tm";
+
+async function api(path, method = "GET", data = null, token = null) {
+  const res = await axios({
+    url: `${API}${path}`,
+    method,
+    data,
     headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      ...(options.headers || {})
-    }
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    },
+    timeout: 20000
   });
-  const text = await res.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch (_) {
-    data = { raw: text };
-  }
-  if (!res.ok) {
-    throw new Error(data?.message || data?.['hydra:description'] || `HTTP ${res.status}`);
-  }
-  return data;
+  return res.data;
 }
 
-async function createTempMail() {
-  const domainsData = await reqJson(`${API_BASE}/domains`);
-  const members = Array.isArray(domainsData) ? domainsData : (domainsData['hydra:member'] || []);
-  const domainObj = members.find(d => d.isActive !== false && d.domain) || members[0];
-  if (!domainObj?.domain) throw new Error('No active mail domain available');
-  const rand = crypto.randomBytes(5).toString('hex');
-  const address = `juno${rand}@${domainObj.domain}`;
-  const password = crypto.randomBytes(10).toString('hex');
-  await reqJson(`${API_BASE}/accounts`, {
-    method: 'POST',
-    body: JSON.stringify({ address, password })
+async function createJunoMail(user) {
+  const domains = await api("/domains");
+  const domain = domains["hydra:member"]
+    .find(d => d.isActive && !d.isPrivate)?.domain;
+
+  if (!domain) throw new Error("No available email domain.");
+
+  const username = "juno" +
+    Math.random().toString(36).substring(2, 10);
+
+  const address = `${username}@${domain}`;
+  const password = "Juno@" +
+    Math.random().toString(36).substring(2, 12);
+
+  await api("/accounts", "POST", {
+    address,
+    password
   });
-  const tokenData = await reqJson(`${API_BASE}/token`, {
-    method: 'POST',
-    body: JSON.stringify({ address, password })
+
+  const auth = await api("/token", "POST", {
+    address,
+    password
   });
-  return {
+
+  sessions.set(user, {
     address,
     password,
-    token: tokenData.token,
-    id: tokenData.id
-  };
-}
-
-async function fetchMessages(token) {
-  const data = await reqJson(`${API_BASE}/messages`, {
-    headers: { Authorization: `Bearer ${token}` }
+    token: auth.token
   });
-  return Array.isArray(data) ? data : (data['hydra:member'] || []);
+
+  return { address, password };
 }
 
-async function fetchMessageDetail(token, msgId) {
-  return await reqJson(`${API_BASE}/messages/${msgId}`, {
-    headers: { Authorization: `Bearer ${token}` }
-  });
-}
+async function getJunoInbox(user) {
+  const session = sessions.get(user);
 
-async function sendText(message, text) {
-  if (typeof message.reply === 'function') {
-    return await message.reply(text);
+  if (!session) {
+    throw new Error("First create an email using .juno");
   }
-  const jid = message.jid || message.chat || message.key?.remoteJid;
-  if (message.sock && typeof message.sock.sendMessage === 'function' && jid) {
-    return await message.sock.sendMessage(jid, { text }, { quoted: message.msg || message });
-  }
+
+  return await api("/messages", "GET", null, session.token);
 }
 
-Cosmo(
-  {
-    pattern: 'Tempmail',
-    fromMe: false,
-    desc: 'Generate temporary email address',
-    type: 'tools'
-  },
-  async (message) => {
-    const chatId = message.jid || message.chat || message.key?.remoteJid;
-    try {
-      await sendText(message, '⏳ Preparing Temp Mail...');
-      const created = await createTempMail();
-      sessions.set(created.address.toLowerCase(), { ...created, chatId });
-      await sendText(
-        message,
-        `🖐🏻 *JUNO TEMP MAIL CREATED!!*\n\n` +
-        `✉️ *Email:* ${created.address}\n` +
-        `🔐 *Password:* ${created.password}\n\n` +
-        `📥 *INBOX*         .junoinbox\n` +
-        `🔑 *OTP*            .junootp\n` +
-        `🔒 *PASSWORD* .junopass`
-      );
-    } catch (err) {
-      await sendText(message, `❌ Temp Mail Error: ${err.message || err}`);
+async function getJunoMessage(user, id) {
+  const session = sessions.get(user);
+
+  if (!session) throw new Error("Create email first.");
+
+  return await api(
+    `/messages/${id}`,
+    "GET",
+    null,
+    session.token
+  );
+}
+
+// JUNO MD Plugin Handler
+async function junoTempMail(sock, m, command) {
+  const user = m.key.remoteJid;
+
+  try {
+    if (command === "juno") {
+      const mail = await createJunoMail(user);
+
+      return await sock.sendMessage(user, {
+        text:
+          `💜 *JUNO TEMP MAIL*\n\n` +
+          `📧 Email: ${mail.address}\n` +
+          `🔐 Password: ${mail.password}\n\n` +
+          `📥 Inbox: .junoinbox\n\n` +
+          `⚡ Powered by JUNO MD\n` +
+          `🌐 API: mail.tm`
+      }, { quoted: m });
     }
-  }
-);
 
-Cosmo(
-  {
-    pattern: 'Checkmail',
-    fromMe: false,
-    desc: 'Check latest temporary email messages',
-    type: 'tools'
-  },
-  async (message) => {
-    const chatId = message.jid || message.chat || message.key?.remoteJid;
-    const rawBody = String(message.body || message.text || '').trim();
-    const arg1 = rawBody.split(/\s+/)[1]?.trim();
-    try {
-      const targetEmail = arg1 && arg1.includes('@') ? arg1.toLowerCase() : null;
-      let session = null;
-      if (targetEmail && sessions.has(targetEmail)) {
-        session = sessions.get(targetEmail);
-      } else {
-        for (const [, val] of sessions.entries()) {
-          if (val.chatId === chatId) {
-            session = val;
-            break;
-          }
-        }
+    if (command === "junoinbox") {
+      const inbox = await getJunoInbox(user);
+      const messages = inbox["hydra:member"] || [];
+
+      if (!messages.length) {
+        return await sock.sendMessage(user, {
+          text: "📭 *JUNO INBOX*\n\nNo messages received yet."
+        }, { quoted: m });
       }
-      if (!session?.token) {
-        await sendText(message, 'Active Temp Mail not found.\nSend *.tempmail* to create a new one.');
-        return;
-      }
-      const msgs = await fetchMessages(session.token);
-      if (!msgs.length) {
-        await sendText(message, `*Temp Mail Inbox*\nEmail: \`${session.address}\`\n\nNo new emails have arrived yet.`);
-        return;
-      }
-      const latest = msgs[0];
-      let detail = latest;
-      try {
-        detail = await fetchMessageDetail(session.token, latest.id);
-      } catch (_) {}
-      const fromAddr = detail.from?.address || latest.from?.address || 'Unknown';
-      const subject = detail.subject || latest.subject || '(No Subject)';
-      const bodyPreview = (detail.text || detail.intro || latest.intro || '').trim().slice(0, 800) || '(Empty)';
-      await sendText(
-        message,
-        `*Temp Mail Latest Message*\n` +
-        `To: \`${session.address}\`\n` +
-        `From: ${fromAddr}\n` +
-        `Subject: ${subject}\n` +
-        `Total Messages: ${msgs.length}\n\n` +
-        `${bodyPreview}`
-      );
-    } catch (err) {
-      await sendText(message, `❌ Check Mail Error: ${err.message || err}`);
+
+      let text = "💜 *JUNO TEMP MAIL INBOX*\n\n";
+
+      messages.forEach((mail, i) => {
+        text +=
+          `📩 *${i + 1}. ${mail.subject || "No Subject"}*\n` +
+          `👤 From: ${mail.from?.address || "Unknown"}\n` +
+          `🆔 ID: ${mail.id}\n` +
+          `📝 ${mail.intro || ""}\n\n`;
+      });
+
+      return await sock.sendMessage(user, {
+        text
+      }, { quoted: m });
     }
+
+    if (command === "junootp") {
+      const inbox = await getJunoInbox(user);
+      const messages = inbox["hydra:member"] || [];
+
+      if (!messages.length) {
+        return await sock.sendMessage(user, {
+          text: "📭 No OTP email found."
+        }, { quoted: m });
+      }
+
+      const latest = messages[0];
+      const full = await getJunoMessage(user, latest.id);
+      const content = `${full.subject || ""}\n${full.text || ""}`;
+
+      const codes = content.match(/\b\d{4,8}\b/g);
+
+      return await sock.sendMessage(user, {
+        text: codes
+          ? `🔐 *JUNO OTP*\n\n${codes.join("\n")}`
+          : "❌ No OTP code found in latest email."
+      }, { quoted: m });
+    }
+
+  } catch (error) {
+    console.error("JUNO TEMP MAIL:", error.response?.data || error);
+
+    return await sock.sendMessage(user, {
+      text: `❌ JUNO TEMP MAIL ERROR\n\n${error.response?.data?.detail || error.message}`
+    }, { quoted: m });
   }
-);
+}
+
+module.exports = {
+  junoTempMail,
+  createJunoMail,
+  getJunoInbox
+};
