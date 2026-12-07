@@ -137,8 +137,8 @@ Cosmo(
       await sendText(
         message,
         `🖐🏻  JUNO TEMPMAIL CREATED!!*\n\n` +
-        `📧  Email:* \`${created.address}\`\n` +
-        `🔑  Password:* \`${created.password}\`\n\n` +
+        `📧  Email:\`${created.address}\`\n` +
+        `🔑  Password:\`${created.password}\`\n\n` +
         `To check your inbox, send *.junoinbox*\n` +
         `To check OTP, send *.junootp*\n\n` +
         `⚡ Powered by JUNO GAMER`
