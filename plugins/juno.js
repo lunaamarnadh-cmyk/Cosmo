@@ -2,6 +2,7 @@
 'use strict';
 
 const crypto = require('crypto');
+
 const API_BASE = 'https://api.mail.tm';
 const sessions = new Map();
 
@@ -16,6 +17,7 @@ async function reqJson(url, options = {}) {
   });
 
   const text = await res.text();
+
   let data = null;
 
   try {
@@ -25,12 +27,17 @@ async function reqJson(url, options = {}) {
   }
 
   if (!res.ok) {
-    throw new Error(data?.message || data?.['hydra:description'] || `HTTP ${res.status}`);
+    throw new Error(
+      data?.message ||
+      data?.['hydra:description'] ||
+      `HTTP ${res.status}`
+    );
   }
 
   return data;
 }
 
+// CREATE JUNO MAIL
 async function createJunoMail() {
   const domainsData = await reqJson(`${API_BASE}/domains`);
 
@@ -38,24 +45,33 @@ async function createJunoMail() {
     ? domainsData
     : (domainsData['hydra:member'] || []);
 
-  const domainObj = members.find(d => d.isActive !== false && d.domain) || members[0];
+  const domainObj = members.find(
+    d => d.isActive !== false && d.domain
+  ) || members[0];
 
   if (!domainObj?.domain) {
     throw new Error('No active mail domain available');
   }
 
   const rand = crypto.randomBytes(5).toString('hex');
+
   const address = `juno${rand}@${domainObj.domain}`;
   const password = crypto.randomBytes(10).toString('hex');
 
   await reqJson(`${API_BASE}/accounts`, {
     method: 'POST',
-    body: JSON.stringify({ address, password })
+    body: JSON.stringify({
+      address,
+      password
+    })
   });
 
   const tokenData = await reqJson(`${API_BASE}/token`, {
     method: 'POST',
-    body: JSON.stringify({ address, password })
+    body: JSON.stringify({
+      address,
+      password
+    })
   });
 
   return {
@@ -66,28 +82,44 @@ async function createJunoMail() {
   };
 }
 
+// FETCH EMAILS
 async function fetchMessages(token) {
   const data = await reqJson(`${API_BASE}/messages`, {
-    headers: { Authorization: `Bearer ${token}` }
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
   });
 
-  return Array.isArray(data) ? data : (data['hydra:member'] || []);
+  return Array.isArray(data)
+    ? data
+    : (data['hydra:member'] || []);
 }
 
+// FETCH EMAIL DETAILS
 async function fetchMessageDetail(token, msgId) {
   return await reqJson(`${API_BASE}/messages/${msgId}`, {
-    headers: { Authorization: `Bearer ${token}` }
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
   });
 }
 
+// SEND MESSAGE
 async function sendText(message, text) {
   if (typeof message.reply === 'function') {
     return await message.reply(text);
   }
 
-  const jid = message.jid || message.chat || message.key?.remoteJid;
+  const jid =
+    message.jid ||
+    message.chat ||
+    message.key?.remoteJid;
 
-  if (message.sock && typeof message.sock.sendMessage === 'function' && jid) {
+  if (
+    message.sock &&
+    typeof message.sock.sendMessage === 'function' &&
+    jid
+  ) {
     return await message.sock.sendMessage(
       jid,
       { text },
@@ -96,7 +128,16 @@ async function sendText(message, text) {
   }
 }
 
-// Find latest JUNO session for this chat
+// GET CHAT ID
+function getChatId(message) {
+  return (
+    message.jid ||
+    message.chat ||
+    message.key?.remoteJid
+  );
+}
+
+// FIND LATEST JUNO SESSION
 function findJunoSession(chatId, targetEmail = null) {
   if (targetEmail) {
     return sessions.get(targetEmail.toLowerCase()) || null;
@@ -104,13 +145,30 @@ function findJunoSession(chatId, targetEmail = null) {
 
   const entries = Array.from(sessions.entries()).reverse();
 
-  for (const [, val] of entries) {
-    if (val.chatId === chatId) {
-      return val;
+  for (const [, session] of entries) {
+    if (session.chatId === chatId) {
+      return session;
     }
   }
 
   return null;
+}
+
+// CLEAN HTML EMAIL CONTENT
+function cleanEmailBody(html) {
+  return String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n+/g, '\n')
+    .trim();
 }
 
 // CREATE JUNO EMAIL
@@ -122,10 +180,10 @@ Cosmo(
     type: 'tools'
   },
   async (message) => {
-    const chatId = message.jid || message.chat || message.key?.remoteJid;
+    const chatId = getChatId(message);
 
     try {
-      await sendText(message, '⏳ Creating JUNO Mail...');
+      await sendText(message, 'Creating JUNO Mail...');
 
       const created = await createJunoMail();
 
@@ -136,16 +194,19 @@ Cosmo(
 
       await sendText(
         message,
-        `🖐🏻 *JUNO MAIL CREATED!!*\n\n` +
-        `📧 *Email:* \`${created.address}\`\n` +
-        `🔑 *Password:* \`${created.password}\`\n\n` +
-        `To check your inbox, send *.junoinbox*\n` +
-        `To check OTP, send *.junootp*\n\n` +
-        `⚡ Powered by JUNO MD`
+        `🖐🏻JUNO TEMPMAIL CREATED!!\n\n` +
+        `✉️Email: ${created.address}\n` +
+        `🔐Password: ${created.password}\n\n` +
+        `Inbox: .junoinbox\n` +
+        `OTP: .junootp\n\n` +
+        `Powered by JUNO GAMER 🤍`
       );
 
     } catch (err) {
-      await sendText(message, `❌ JUNO Mail Error: ${err.message || err}`);
+      await sendText(
+        message,
+        `JUNO Mail Error: ${err.message || err}`
+      );
     }
   }
 );
@@ -155,26 +216,34 @@ Cosmo(
   {
     pattern: 'junoinbox',
     fromMe: false,
-    desc: 'Check latest JUNO inbox message',
+    desc: 'Check JUNO email inbox',
     type: 'tools'
   },
   async (message) => {
-    const chatId = message.jid || message.chat || message.key?.remoteJid;
+    const chatId = getChatId(message);
 
-    const rawBody = String(message.body || message.text || '').trim();
+    const rawBody = String(
+      message.body || message.text || ''
+    ).trim();
+
     const arg1 = rawBody.split(/\s+/)[1]?.trim();
 
     try {
-      const targetEmail = arg1 && arg1.includes('@')
-        ? arg1.toLowerCase()
-        : null;
+      const targetEmail =
+        arg1 && arg1.includes('@')
+          ? arg1.toLowerCase()
+          : null;
 
-      const session = findJunoSession(chatId, targetEmail);
+      const session = findJunoSession(
+        chatId,
+        targetEmail
+      );
 
       if (!session?.token) {
         await sendText(
           message,
-          'No active JUNO Mail found.\nCreate a new one using *.juno*'
+          `No active JUNO Mail found.\n` +
+          `Create a new email using .juno`
         );
         return;
       }
@@ -184,18 +253,22 @@ Cosmo(
       if (!msgs.length) {
         await sendText(
           message,
-          `*JUNO INBOX*\n` +
-          `Email: \`${session.address}\`\n\n` +
+          `JUNO INBOX\n\n` +
+          `Email: ${session.address}\n\n` +
           `No new emails received yet.`
         );
         return;
       }
 
       const latest = msgs[0];
+
       let detail = latest;
 
       try {
-        detail = await fetchMessageDetail(session.token, latest.id);
+        detail = await fetchMessageDetail(
+          session.token,
+          latest.id
+        );
       } catch (_) {}
 
       const fromAddr =
@@ -208,26 +281,38 @@ Cosmo(
         latest.subject ||
         '(No Subject)';
 
-      const bodyPreview = (
+      const rawContent =
         detail.text ||
+        latest.text ||
+        cleanEmailBody(
+          Array.isArray(detail.html)
+            ? detail.html.join('\n')
+            : detail.html
+        ) ||
         detail.intro ||
         latest.intro ||
-        ''
-      ).trim().slice(0, 800) || '(Empty)';
+        '';
+
+      const bodyPreview = String(rawContent)
+        .trim()
+        .slice(0, 3000) || '(Empty email content)';
 
       await sendText(
         message,
-        `*JUNO INBOX - LATEST MESSAGE*\n` +
-        `To: \`${session.address}\`\n` +
+        `JUNO INBOX - LATEST MESSAGE\n\n` +
+        `To: ${session.address}\n` +
         `From: ${fromAddr}\n` +
         `Subject: ${subject}\n` +
         `Total Messages: ${msgs.length}\n\n` +
-        `${bodyPreview}\n\n` +
-        `⚡ JUNO MD`
+        `Message:\n${bodyPreview}\n\n` +
+        `Powered by JUNO GAMER 🤍`
       );
 
     } catch (err) {
-      await sendText(message, `❌ JUNO Inbox Error: ${err.message || err}`);
+      await sendText(
+        message,
+        `JUNO Inbox Error: ${err.message || err}`
+      );
     }
   }
 );
@@ -237,26 +322,34 @@ Cosmo(
   {
     pattern: 'junootp',
     fromMe: false,
-    desc: 'Check OTP from latest JUNO email',
+    desc: 'Check OTP from JUNO inbox',
     type: 'tools'
   },
   async (message) => {
-    const chatId = message.jid || message.chat || message.key?.remoteJid;
+    const chatId = getChatId(message);
 
-    const rawBody = String(message.body || message.text || '').trim();
+    const rawBody = String(
+      message.body || message.text || ''
+    ).trim();
+
     const arg1 = rawBody.split(/\s+/)[1]?.trim();
 
     try {
-      const targetEmail = arg1 && arg1.includes('@')
-        ? arg1.toLowerCase()
-        : null;
+      const targetEmail =
+        arg1 && arg1.includes('@')
+          ? arg1.toLowerCase()
+          : null;
 
-      const session = findJunoSession(chatId, targetEmail);
+      const session = findJunoSession(
+        chatId,
+        targetEmail
+      );
 
       if (!session?.token) {
         await sendText(
           message,
-          'No active JUNO Mail found.\nCreate a new one using *.juno*'
+          `No active JUNO Mail found.\n` +
+          `Create a new email using .juno`
         );
         return;
       }
@@ -266,48 +359,67 @@ Cosmo(
       if (!msgs.length) {
         await sendText(
           message,
-          `*JUNO OTP INBOX*\n` +
-          `Email: \`${session.address}\`\n\n` +
+          `JUNO OTP INBOX\n\n` +
+          `Email: ${session.address}\n\n` +
           `No OTP emails received yet.`
         );
         return;
       }
 
       const latest = msgs[0];
+
       let detail = latest;
 
       try {
-        detail = await fetchMessageDetail(session.token, latest.id);
+        detail = await fetchMessageDetail(
+          session.token,
+          latest.id
+        );
       } catch (_) {}
-
-      const body = (
-        detail.text ||
-        detail.intro ||
-        latest.intro ||
-        ''
-      ).trim();
-
-      const otpMatches = body.match(/\b\d{4,8}\b/g);
-      const otp = otpMatches
-        ? [...new Set(otpMatches)].join(', ')
-        : 'OTP not found';
 
       const subject =
         detail.subject ||
         latest.subject ||
         '(No Subject)';
 
+      const textContent =
+        detail.text ||
+        latest.text ||
+        '';
+
+      const htmlContent = cleanEmailBody(
+        Array.isArray(detail.html)
+          ? detail.html.join('\n')
+          : detail.html
+      );
+
+      const body = [
+        textContent,
+        htmlContent,
+        detail.intro || '',
+        latest.intro || ''
+      ].join('\n');
+
+      const otpMatches = body.match(/\b\d{4,8}\b/g);
+
+      const otp = otpMatches
+        ? [...new Set(otpMatches)].join(', ')
+        : 'OTP not found';
+
       await sendText(
         message,
-        `*JUNO OTP*\n\n` +
-        `📧 *Email:* \`${session.address}\`\n` +
-        `📌 *Subject:* ${subject}\n` +
-        `🔐 *OTP:* ${otp}\n\n` +
-        `⚡ Powered by JUNO MD`
+        `JUNO OTP\n\n` +
+        `Email: ${session.address}\n` +
+        `Subject: ${subject}\n` +
+        `OTP: ${otp}\n\n` +
+        `Powered by JUNO GAMER 🤍`
       );
 
     } catch (err) {
-      await sendText(message, `❌ JUNO OTP Error: ${err.message || err}`);
+      await sendText(
+        message,
+        `JUNO OTP Error: ${err.message || err}`
+      );
     }
   }
 );
