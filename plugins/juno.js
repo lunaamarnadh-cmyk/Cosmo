@@ -217,7 +217,7 @@ Cosmo(
 
       await sendText(
         message,
-        `*JUNO INBOX - LATEST MESSAGE*\n` +
+        `*JUNO INBOX - LATEST MESSAGE*\n\n` +
         `To: \`${session.address}\`\n` +
         `From: ${fromAddr}\n` +
         `Subject: ${subject}\n` +
@@ -267,7 +267,7 @@ Cosmo(
         await sendText(
           message,
           `*JUNO OTP INBOX*\n` +
-          `Email: \`${session.address}\`\n\n` +
+          `Email: \`${session.address}\n\n` +
           `No OTP emails received yet.`
         );
         return;
@@ -300,9 +300,9 @@ Cosmo(
       await sendText(
         message,
         `*JUNO OTP*\n\n` +
-        `📧 *Email:* \`${session.address}\`\n` +
+        `📧 *Email:* \`${session.address}\n` +
         `📌 *Subject:* ${subject}\n` +
-        `🔐 *OTP:* ${otp}\n\n` +
+        `🔐 *OTP:* ${otp}\n` +
         `⚡ Powered by JUNO GAMER`
       );
 
