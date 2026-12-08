@@ -1,120 +1,129 @@
-const { System } = require("../lib");
+const { System, isPrivate } = require("../lib/");
+const axios = require("axios");
 
-const tempBoxes = new Map();
+const mailSessions = new Map();
 
-function randomUser() {
+function randomStr(len = 10) {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
-  let out = "rfk";
-  for (let i = 0; i < 8; i++) {
-    out += chars[Math.floor(Math.random() * chars.length)];
-  }
+  let out = "";
+  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
   return out;
 }
 
 System(
   {
     pattern: "tempmail",
-    fromMe: false,
-    desc: "Generate a temporary email address (RFK BOT)",
+    fromMe: isPrivate,
+    desc: "Generate a working temporary email",
     type: "tools",
   },
   async (message) => {
+    const statusMsg = await message.reply("⏳ *Temp Mail തയ്യാറാക്കുന്നു...*");
     try {
-      const sender = message.sender || message.participant || message.key?.remoteJid || "default";
-      const domainsRes = await fetch("https://www.1secmail.com/api/v1/?action=getDomainList");
-      let domains = [];
-      if (domainsRes.ok) {
-        domains = await domainsRes.json();
-      }
-      const domain = Array.isArray(domains) && domains.length > 0 ? domains[0] : "1secmail.com";
-      const login = randomUser();
-      const email = `${login}@${domain}`;
+      const domRes = await axios.get("https://api.mail.tm/domains", { timeout: 15000 });
+      const domains = domRes.data?.["hydra:member"] || [];
+      if (!domains.length) throw new Error("No domains available");
 
-      tempBoxes.set(sender, { login, domain, email });
+      const domain = domains[0].domain;
+      const address = `cosmo${randomStr(7)}@${domain}`;
+      const password = `Pass@${randomStr(10)}`;
 
-      return await message.reply(
-        `*RFK BOT Temp Mail*\n\n` +
-          `• *Email:* \`${email}\`\n\n` +
-          `Inbox ചെക്ക് ചെയ്യാൻ:\n` +
-          `• *.inbox ${email}*\n` +
-          `മെയിൽ വായിക്കാൻ:\n` +
-          `• *.mailread ${email} <id>*`
+      await axios.post(
+        "https://api.mail.tm/accounts",
+        { address, password },
+        { timeout: 15000 }
       );
+
+      const tokenRes = await axios.post(
+        "https://api.mail.tm/token",
+        { address, password },
+        { timeout: 15000 }
+      );
+
+      const token = tokenRes.data?.token;
+      if (!token) throw new Error("Failed to get token");
+
+      const userKey = message.sender || message.jid;
+      mailSessions.set(userKey, { address, token, createdAt: Date.now() });
+
+      const text =
+        `✅ *Temp Mail തയ്യാറായി!*\n\n` +
+        `📧 *Email:* \`${address}\`\n\n` +
+        `📥 മെയിലുകൾ പരിശോധിക്കാൻ *.checkmail* എന്ന് അയക്കുക.`;
+
+      if (statusMsg && statusMsg.edit) {
+        await statusMsg.edit(text);
+      } else {
+        await message.reply(text);
+      }
     } catch (err) {
-      return await message.reply(`_Temp mail generate ചെയ്യാൻ കഴിഞ്ഞില്ല: ${err.message}_`);
+      const errMsg = `❌ *Temp Mail Error:* ${err.response?.status ? "HTTP " + err.response.status : err.message}`;
+      if (statusMsg && statusMsg.edit) {
+        await statusMsg.edit(errMsg);
+      } else {
+        await message.reply(errMsg);
+      }
     }
   }
 );
 
 System(
   {
-    pattern: "inbox",
-    fromMe: false,
-    desc: "Check messages in a temporary email",
+    pattern: "checkmail",
+    fromMe: isPrivate,
+    desc: "Check inbox of your active temp mail",
     type: "tools",
   },
-  async (message, match) => {
-    try {
-      const sender = message.sender || message.participant || message.key?.remoteJid || "default";
-      let email = (match || "").trim();
-      if (!email && tempBoxes.has(sender)) {
-        email = tempBoxes.get(sender).email;
-      }
-      if (!email || !email.includes("@")) {
-        return await message.reply("_ഉപയോഗം: *.inbox yourname@1secmail.com*_");
-      }
+  async (message) => {
+    const userKey = message.sender || message.jid;
+    const session = mailSessions.get(userKey);
 
-      const [login, domain] = email.split("@");
-      const res = await fetch(`https://www.1secmail.com/api/v1/?action=getMessages&login=${encodeURIComponent(login)}&domain=${encodeURIComponent(domain)}`);
-      const msgs = await res.json();
-
-      if (!Array.isArray(msgs) || msgs.length === 0) {
-        return await message.reply(`*RFK BOT Inbox*\n\n\`${email}\` എന്ന വിലാസത്തിൽ നിലവിൽ മെയിലുകൾ ഒന്നുമില്ല.`);
-      }
-
-      let list = `*RFK BOT Inbox — ${email}*\n\n`;
-      for (const m of msgs.slice(0, 10)) {
-        list += `• *ID:* \`${m.id}\`\n  *From:* ${m.from}\n  *Subject:* ${m.subject || "(No Subject)"}\n  *Date:* ${m.date}\n\n`;
-      }
-      list += `_മെയിൽ വായിക്കാൻ: *.mailread ${email} <id>*_`;
-      return await message.reply(list);
-    } catch (err) {
-      return await message.reply(`_Inbox ചെക്ക് ചെയ്യാൻ കഴിഞ്ഞില്ല: ${err.message}_`);
+    if (!session) {
+      return await message.reply("⚠️ *Active Temp Mail ഒന്നും കാണുന്നില്ല!*\nപുതിയത് ഉണ്ടാക്കാൻ *.tempmail* എന്ന് അയക്കുക.");
     }
-  }
-);
 
-System(
-  {
-    pattern: "mailread",
-    fromMe: false,
-    desc: "Read a specific temporary email message",
-    type: "tools",
-  },
-  async (message, match) => {
+    const statusMsg = await message.reply("🔄 *ഇൻബോക്സ് പരിശോധിക്കുന്നു...*");
     try {
-      const parts = (match || "").trim().split(/\s+/);
-      const email = parts[0];
-      const msgId = parts[1];
+      const listRes = await axios.get("https://api.mail.tm/messages", {
+        headers: { Authorization: `Bearer ${session.token}` },
+        timeout: 15000,
+      });
 
-      if (!email || !email.includes("@") || !msgId) {
-        return await message.reply("_ഉപയോഗം: *.mailread yourname@1secmail.com <id>*_");
+      const messages = listRes.data?.["hydra:member"] || [];
+      if (!messages.length) {
+        const emptyText = `📭 *ഇൻബോക്സ് ശൂന്യമാണ്!*\n\n📧 *Email:* \`${session.address}\`\n_(മെയിൽ വന്ന ശേഷം വീണ്ടും *.checkmail* അയക്കുക)_`;
+        return statusMsg?.edit ? await statusMsg.edit(emptyText) : await message.reply(emptyText);
       }
 
-      const [login, domain] = email.split("@");
-      const res = await fetch(`https://www.1secmail.com/api/v1/?action=readMessage&login=${encodeURIComponent(login)}&domain=${encodeURIComponent(domain)}&id=${encodeURIComponent(msgId)}`);
-      const data = await res.json();
+      let out = `📬 *Temp Mail Inbox (${messages.length})*\n📧 \`${session.address}\`\n\n`;
+      for (const item of messages.slice(0, 5)) {
+        const fullRes = await axios.get(`https://api.mail.tm/messages/${item.id}`, {
+          headers: { Authorization: `Bearer ${session.token}` },
+          timeout: 15000,
+        });
+        const full = fullRes.data || {};
+        const from = item.from?.address || "Unknown";
+        const subject = item.subject || "(No Subject)";
+        const body = (full.text || item.intro || "").trim().slice(0, 800);
 
-      const bodyText = (data.textBody || data.body || "").replace(/<[^>]*>/g, "").trim().slice(0, 3000);
-      return await message.reply(
-        `*RFK BOT Mail Viewer*\n\n` +
-          `*From:* ${data.from}\n` +
-          `*Subject:* ${data.subject || "(No Subject)"}\n` +
-          `*Date:* ${data.date}\n\n` +
-          `${bodyText || "(Empty body)"}`
-      );
+        out += `━━━━━━━━━━━━━━━━━━\n`;
+        out += `👤 *From:* ${from}\n`;
+        out += `📌 *Subject:* ${subject}\n`;
+        out += `📝 *Message:*\n${body || "_(No text content)_"}\n`;
+      }
+
+      if (statusMsg?.edit) {
+        await statusMsg.edit(out);
+      } else {
+        await message.reply(out);
+      }
     } catch (err) {
-      return await message.reply(`_മെയിൽ വായിക്കാൻ കഴിഞ്ഞില്ല: ${err.message}_`);
+      const errMsg = `❌ *Check Mail Error:* ${err.response?.status ? "HTTP " + err.response.status : err.message}`;
+      if (statusMsg?.edit) {
+        await statusMsg.edit(errMsg);
+      } else {
+        await message.reply(errMsg);
+      }
     }
   }
 );
