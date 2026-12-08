@@ -1,4 +1,4 @@
-const { command, isPrivate } = require("../lib/");
+const { System, isPrivate } = require("../lib/");
 const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
 
 function unwrapViewOnce(obj) {
@@ -9,20 +9,20 @@ function unwrapViewOnce(obj) {
   return obj;
 }
 
-command(
+System(
   {
-    pattern: "vv ?(.*)",
+    pattern: "vv",
     fromMe: isPrivate,
     desc: "Download view-once image, video, or audio",
     type: "whatsapp",
   },
-  async (message) => {
+  async (message, match) => {
     try {
       const rawQuoted =
+        message.reply_message?.message ||
         message.quoted?.message ||
         message.quoted?.msg?.message ||
-        message.msg?.message?.extendedTextMessage?.contextInfo?.quotedMessage ||
-        message.reply_message?.message;
+        message.msg?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
 
       if (!rawQuoted) {
         return await message.reply("_Reply to a View-Once photo, video, or audio!_");
