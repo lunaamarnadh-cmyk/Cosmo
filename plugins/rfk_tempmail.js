@@ -1,5 +1,4 @@
 const { System, isPrivate } = require("../lib/");
-const axios = require("axios");
 
 const mailSessions = new Map();
 
@@ -20,27 +19,32 @@ System(
   async (message) => {
     const statusMsg = await message.reply("⏳ *Temp Mail തയ്യാറാക്കുന്നു...*");
     try {
-      const domRes = await axios.get("https://api.mail.tm/domains", { timeout: 15000 });
-      const domains = domRes.data?.["hydra:member"] || [];
+      const domRes = await fetch("https://api.mail.tm/domains");
+      if (!domRes.ok) throw new Error("HTTP " + domRes.status);
+      const domData = await domRes.json();
+      const domains = domData["hydra:member"] || [];
       if (!domains.length) throw new Error("No domains available");
 
       const domain = domains[0].domain;
       const address = `cosmo${randomStr(7)}@${domain}`;
       const password = `Pass@${randomStr(10)}`;
 
-      await axios.post(
-        "https://api.mail.tm/accounts",
-        { address, password },
-        { timeout: 15000 }
-      );
+      const accRes = await fetch("https://api.mail.tm/accounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address, password }),
+      });
+      if (!accRes.ok) throw new Error("Account HTTP " + accRes.status);
 
-      const tokenRes = await axios.post(
-        "https://api.mail.tm/token",
-        { address, password },
-        { timeout: 15000 }
-      );
+      const tokenRes = await fetch("https://api.mail.tm/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address, password }),
+      });
+      if (!tokenRes.ok) throw new Error("Token HTTP " + tokenRes.status);
+      const tokenData = await tokenRes.json();
 
-      const token = tokenRes.data?.token;
+      const token = tokenData.token;
       if (!token) throw new Error("Failed to get token");
 
       const userKey = message.sender || message.jid;
@@ -57,7 +61,7 @@ System(
         await message.reply(text);
       }
     } catch (err) {
-      const errMsg = `❌ *Temp Mail Error:* ${err.response?.status ? "HTTP " + err.response.status : err.message}`;
+      const errMsg = `❌ *Temp Mail Error:* ${err.message}`;
       if (statusMsg && statusMsg.edit) {
         await statusMsg.edit(errMsg);
       } else {
@@ -84,12 +88,13 @@ System(
 
     const statusMsg = await message.reply("🔄 *ഇൻബോക്സ് പരിശോധിക്കുന്നു...*");
     try {
-      const listRes = await axios.get("https://api.mail.tm/messages", {
+      const listRes = await fetch("https://api.mail.tm/messages", {
         headers: { Authorization: `Bearer ${session.token}` },
-        timeout: 15000,
       });
+      if (!listRes.ok) throw new Error("HTTP " + listRes.status);
+      const listData = await listRes.json();
 
-      const messages = listRes.data?.["hydra:member"] || [];
+      const messages = listData["hydra:member"] || [];
       if (!messages.length) {
         const emptyText = `📭 *ഇൻബോക്സ് ശൂന്യമാണ്!*\n\n📧 *Email:* \`${session.address}\`\n_(മെയിൽ വന്ന ശേഷം വീണ്ടും *.checkmail* അയക്കുക)_`;
         return statusMsg?.edit ? await statusMsg.edit(emptyText) : await message.reply(emptyText);
@@ -97,11 +102,10 @@ System(
 
       let out = `📬 *Temp Mail Inbox (${messages.length})*\n📧 \`${session.address}\`\n\n`;
       for (const item of messages.slice(0, 5)) {
-        const fullRes = await axios.get(`https://api.mail.tm/messages/${item.id}`, {
+        const fullRes = await fetch(`https://api.mail.tm/messages/${item.id}`, {
           headers: { Authorization: `Bearer ${session.token}` },
-          timeout: 15000,
         });
-        const full = fullRes.data || {};
+        const full = fullRes.ok ? await fullRes.json() : {};
         const from = item.from?.address || "Unknown";
         const subject = item.subject || "(No Subject)";
         const body = (full.text || item.intro || "").trim().slice(0, 800);
@@ -118,7 +122,7 @@ System(
         await message.reply(out);
       }
     } catch (err) {
-      const errMsg = `❌ *Check Mail Error:* ${err.response?.status ? "HTTP " + err.response.status : err.message}`;
+      const errMsg = `❌ *Check Mail Error:* ${err.message}`;
       if (statusMsg?.edit) {
         await statusMsg.edit(errMsg);
       } else {
