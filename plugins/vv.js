@@ -1,4 +1,13 @@
 const { command, isPrivate } = require("../lib/");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+
+function unwrapViewOnce(obj) {
+  if (!obj) return null;
+  if (obj.viewOnceMessageV2?.message) return obj.viewOnceMessageV2.message;
+  if (obj.viewOnceMessage?.message) return obj.viewOnceMessage.message;
+  if (obj.viewOnceMessageV2Extension?.message) return obj.viewOnceMessageV2Extension.message;
+  return obj;
+}
 
 command(
   {
@@ -7,59 +16,62 @@ command(
     desc: "Download view-once image, video, or audio",
     type: "whatsapp",
   },
-  async (message, match, m) => {
+  async (message) => {
     try {
-      if (!message.reply_message) {
+      const rawQuoted =
+        message.quoted?.message ||
+        message.quoted?.msg?.message ||
+        message.msg?.message?.extendedTextMessage?.contextInfo?.quotedMessage ||
+        message.reply_message?.message;
+
+      if (!rawQuoted) {
         return await message.reply("_Reply to a View-Once photo, video, or audio!_");
       }
 
-      const quoted = m.quoted;
-      if (!quoted) {
-        return await message.reply("_Please reply to a valid View-Once message!_");
-      }
+      const content = unwrapViewOnce(rawQuoted);
+      const mediaType = content.imageMessage
+        ? "image"
+        : content.videoMessage
+        ? "video"
+        : content.audioMessage
+        ? "audio"
+        : null;
 
-      // Check if message is viewOnce or unwrap viewOnce container
-      let viewOnceMsg =
-        quoted.message?.viewOnceMessageV2?.message ||
-        quoted.message?.viewOnceMessage?.message ||
-        quoted.message?.viewOnceMessageV2Extension?.message ||
-        quoted.message;
-
-      const msgType = Object.keys(viewOnceMsg || {})[0];
-
-      if (!["imageMessage", "videoMessage", "audioMessage"].includes(msgType)) {
+      if (!mediaType) {
         return await message.reply("_This is not a valid View-Once photo, video, or audio!_");
       }
 
-      const buffer = await quoted.download();
-      if (!buffer) {
-        return await message.reply("_Failed to download View-Once media!_");
+      const node = content[`${mediaType}Message`];
+      const stream = await downloadContentFromMessage(node, mediaType);
+      const chunks = [];
+      for await (const chunk of stream) {
+        chunks.push(chunk);
       }
+      const buffer = Buffer.concat(chunks);
+      const caption = node.caption || "";
 
-      const caption = viewOnceMsg[msgType]?.caption || "";
-
-      if (msgType === "imageMessage") {
+      if (mediaType === "image") {
         await message.client.sendMessage(
           message.jid,
           { image: buffer, caption },
           { quoted: message.data }
         );
-      } else if (msgType === "videoMessage") {
+      } else if (mediaType === "video") {
         await message.client.sendMessage(
           message.jid,
           { video: buffer, caption },
           { quoted: message.data }
         );
-      } else if (msgType === "audioMessage") {
+      } else if (mediaType === "audio") {
         await message.client.sendMessage(
           message.jid,
-          { audio: buffer, mimetype: "audio/mp4", ptt: viewOnceMsg[msgType]?.ptt || false },
+          { audio: buffer, mimetype: "audio/mp4", ptt: node.ptt || false },
           { quoted: message.data }
         );
       }
     } catch (err) {
       console.error("VV Plugin Error:", err);
-      await message.reply("_Error extracting View-Once media!_");
+      await message.reply("_Failed to extract View-Once media!_");
     }
   }
 );
