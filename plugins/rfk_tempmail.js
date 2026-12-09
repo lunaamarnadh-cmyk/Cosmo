@@ -11,7 +11,7 @@ function randomStr(len = 10) {
 
 System(
   {
-    pattern: "(rfk|tempmail)",
+    pattern: "tempmail",
     fromMe: isPrivate,
     desc: "Generate a working temporary email",
     type: "tools",
@@ -73,7 +73,7 @@ System(
 
 System(
   {
-    pattern: "(rfkcheck|checkmail)",
+    pattern: "checkmail",
     fromMe: isPrivate,
     desc: "Check inbox of your active temp mail",
     type: "tools",
