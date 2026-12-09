@@ -12,23 +12,16 @@ Cosmo(
       if (!message.reply_message) {
         return await message.reply("_Reply to a View-Once photo, video, or audio!_");
       }
-      let buff = null;
-      if (typeof message.reply_message.download === "function") {
-        buff = await message.reply_message.download();
-      } else if (message.client && typeof message.client.downloadMediaMessage === "function") {
-        buff = await message.client.downloadMediaMessage(message.reply_message);
-      } else if (message.client && typeof message.client.save === "function") {
-        const saved = await message.client.save(message.reply_message);
-        buff = saved?.buff || saved;
-      }
+      const quotedMsg = message.reply_message.msg || message.reply_message.data || message.reply_message;
+      const buff = await message.downloadMediaMessage(quotedMsg);
       if (!buff) {
         return await message.reply("_Failed to download View-Once media!_");
       }
-      const mtype = JSON.stringify(message.reply_message.data || message.reply_message || "");
+      const raw = JSON.stringify(quotedMsg || "");
       const caption = message.reply_message.text || "";
-      if (mtype.includes("videoMessage")) {
+      if (raw.includes("videoMessage") || message.reply_message.video) {
         return await message.send(buff, { caption }, "video");
-      } else if (mtype.includes("audioMessage")) {
+      } else if (raw.includes("audioMessage") || message.reply_message.audio) {
         return await message.send(buff, { mimetype: "audio/mp4" }, "audio");
       } else {
         return await message.send(buff, { caption }, "image");
