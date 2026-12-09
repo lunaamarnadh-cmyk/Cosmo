@@ -1,6 +1,6 @@
-const { System } = require("../lib/");
+const { Cosmo } = require("../lib/");
 
-System(
+Cosmo(
   {
     pattern: "vv",
     fromMe: true,

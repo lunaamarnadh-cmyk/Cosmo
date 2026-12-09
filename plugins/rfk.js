@@ -1,4 +1,4 @@
-const { System } = require("../lib/");
+const { Cosmo } = require("../lib/");
 global.rfkSessions = global.rfkSessions || new Map();
 
 function randomStr(len = 10) {
@@ -8,7 +8,7 @@ function randomStr(len = 10) {
   return out;
 }
 
-System({
+Cosmo({
   pattern: 'rfk',
   fromMe: true,
   type: 'tools',

@@ -1,7 +1,7 @@
-const { System } = require("../lib/");
+const { Cosmo } = require("../lib/");
 global.rfkSessions = global.rfkSessions || new Map();
 
-System({
+Cosmo({
   pattern: 'rfkcheck',
   fromMe: true,
   type: 'tools',
