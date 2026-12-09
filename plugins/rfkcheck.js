@@ -11,22 +11,24 @@ Cosmo({
   if (!session) return await message.reply("⚠️ *Active Temp Mail ഇല്ല!* പുതിയതിനായി *rfk* അയക്കുക.");
   const statusMsg = await message.reply("🔄 *ഇൻബോക്സ് പരിശോധിക്കുന്നു...*");
   try {
-    const listRes = await fetch("https://api.mail.tm/messages", {
-      headers: { Authorization: `Bearer ${session.token}` },
+    const res = await fetch(`https://api.guerrillamail.com/ajax.php?f=get_email_list&offset=0&sid_token=${encodeURIComponent(session.sid_token)}`, {
+      headers: { "User-Agent": "Mozilla/5.0" }
     });
-    if (!listRes.ok) throw new Error("HTTP " + listRes.status);
-    const messages = (await listRes.json())["hydra:member"] || [];
-    if (!messages.length) {
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const list = (data.list || []).filter(m => m.mail_from !== "no-reply@guerrillamail.com");
+    if (!list.length) {
       const empty = `📭 *ഇൻബോക്സ് ശൂന്യമാണ്!*\n📧 \`${session.address}\``;
       return statusMsg?.edit ? await statusMsg.edit(empty) : await message.reply(empty);
     }
-    let out = `📬 *Temp Mail Inbox (${messages.length})*\n📧 \`${session.address}\`\n\n`;
-    for (const item of messages.slice(0, 5)) {
-      const fullRes = await fetch(`https://api.mail.tm/messages/${item.id}`, {
-        headers: { Authorization: `Bearer ${session.token}` },
+    let out = `📬 *Temp Mail Inbox (${list.length})*\n📧 \`${session.address}\`\n\n`;
+    for (const item of list.slice(0, 5)) {
+      const fullRes = await fetch(`https://api.guerrillamail.com/ajax.php?f=fetch_email&email_id=${item.mail_id}&sid_token=${encodeURIComponent(session.sid_token)}`, {
+        headers: { "User-Agent": "Mozilla/5.0" }
       });
       const full = fullRes.ok ? await fullRes.json() : {};
-      out += `━━━━━━━━━━━━━━\n👤 *From:* ${item.from?.address || "Unknown"}\n📌 *Subject:* ${item.subject || "(No Subject)"}\n📝 *Message:*\n${(full.text || item.intro || "").trim().slice(0, 800)}\n`;
+      const body = (full.mail_body || item.mail_excerpt || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+      out += `━━━━━━━━━━━━━━\n👤 *From:* ${item.mail_from || "Unknown"}\n📌 *Subject:* ${item.mail_subject || "(No Subject)"}\n📝 *Message:*\n${body.slice(0, 800)}\n`;
     }
     return statusMsg?.edit ? await statusMsg.edit(out) : await message.reply(out);
   } catch (err) {

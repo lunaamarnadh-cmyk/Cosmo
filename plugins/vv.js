@@ -12,21 +12,29 @@ Cosmo(
       if (!message.reply_message) {
         return await message.reply("_Reply to a View-Once photo, video, or audio!_");
       }
-      const { buff, mime } = await message.client.save(message.reply_message);
-      if (!buff) return await message.reply("_Failed to download View-Once media!_");
+      let buff = null;
+      if (typeof message.reply_message.download === "function") {
+        buff = await message.reply_message.download();
+      } else if (message.client && typeof message.client.downloadMediaMessage === "function") {
+        buff = await message.client.downloadMediaMessage(message.reply_message);
+      } else if (message.client && typeof message.client.save === "function") {
+        const saved = await message.client.save(message.reply_message);
+        buff = saved?.buff || saved;
+      }
+      if (!buff) {
+        return await message.reply("_Failed to download View-Once media!_");
+      }
+      const mtype = JSON.stringify(message.reply_message.data || message.reply_message || "");
       const caption = message.reply_message.text || "";
-      if (mime && mime.startsWith("image/")) {
-        return await message.send(buff, { caption }, "image");
-      } else if (mime && mime.startsWith("video/")) {
+      if (mtype.includes("videoMessage")) {
         return await message.send(buff, { caption }, "video");
-      } else if (mime && mime.startsWith("audio/")) {
+      } else if (mtype.includes("audioMessage")) {
         return await message.send(buff, { mimetype: "audio/mp4" }, "audio");
       } else {
-        return await message.reply("_This is not a valid View-Once photo, video, or audio!_");
+        return await message.send(buff, { caption }, "image");
       }
     } catch (err) {
-      console.error("VV Plugin Error:", err);
-      await message.reply("_Failed to extract View-Once media!_");
+      await message.reply("_VV Error: " + err.message + "_");
     }
   }
 );
