@@ -1,9 +1,9 @@
-const { System, isPrivate } = require("../lib/");
+const { System } = require("../lib/");
 
 System(
   {
     pattern: "vv",
-    fromMe: isPrivate,
+    fromMe: true,
     desc: "Download view-once image, video, or audio",
     type: "whatsapp",
   },
@@ -12,14 +12,9 @@ System(
       if (!message.reply_message) {
         return await message.reply("_Reply to a View-Once photo, video, or audio!_");
       }
-
       const { buff, mime } = await message.client.save(message.reply_message);
-      if (!buff) {
-        return await message.reply("_Failed to download View-Once media!_");
-      }
-
+      if (!buff) return await message.reply("_Failed to download View-Once media!_");
       const caption = message.reply_message.text || "";
-
       if (mime && mime.startsWith("image/")) {
         return await message.send(buff, { caption }, "image");
       } else if (mime && mime.startsWith("video/")) {

@@ -1,4 +1,4 @@
-const { System, isPrivate } = require("../lib/");
+const { System } = require("../lib/");
 const mailSessions = new Map();
 
 function randomStr(len = 10) {
@@ -9,7 +9,7 @@ function randomStr(len = 10) {
 }
 
 System(
-  { pattern: "rfk", fromMe: isPrivate, desc: "Generate temporary email", type: "tools" },
+  { pattern: "rfk", fromMe: true, desc: "Generate temporary email", type: "tools" },
   async (message) => {
     const statusMsg = await message.reply("⏳ *Temp Mail തയ്യാറാക്കുന്നു...*");
     try {
@@ -44,7 +44,7 @@ System(
 );
 
 System(
-  { pattern: "rfkcheck", fromMe: isPrivate, desc: "Check temp mail inbox", type: "tools" },
+  { pattern: "rfkcheck", fromMe: true, desc: "Check temp mail inbox", type: "tools" },
   async (message) => {
     const session = mailSessions.get(message.sender || message.jid);
     if (!session) return await message.reply("⚠️ *Active Temp Mail ഇല്ല!* പുതിയതിനായി *rfk* അയക്കുക.");
