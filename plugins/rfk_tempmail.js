@@ -9,7 +9,7 @@ function randomStr(len = 10) {
 }
 
 System(
-  { pattern: "(rfk|tempmail)", fromMe: isPrivate, desc: "Generate temporary email", type: "tools" },
+  { pattern: "rfk", fromMe: isPrivate, desc: "Generate temporary email", type: "tools" },
   async (message) => {
     const statusMsg = await message.reply("⏳ *Temp Mail തയ്യാറാക്കുന്നു...*");
     try {
@@ -34,7 +34,7 @@ System(
       const token = (await tokenRes.json()).token;
       if (!token) throw new Error("No token");
       mailSessions.set(message.sender || message.jid, { address, token });
-      const text = `✅ *Temp Mail തയ്യാറായി!*\n\n📧 *Email:* \`${address}\`\n\n📥 മെയിലുകൾ കാണാൻ *.rfkcheck* അയക്കുക.`;
+      const text = `✅ *Temp Mail തയ്യാറായി!*\n\n📧 *Email:* \`${address}\`\n\n📥 മെയിലുകൾ കാണാൻ *rfkcheck* അയക്കുക.`;
       statusMsg?.edit ? await statusMsg.edit(text) : await message.reply(text);
     } catch (err) {
       const errMsg = `❌ *Temp Mail Error:* ${err.message}`;
@@ -44,10 +44,10 @@ System(
 );
 
 System(
-  { pattern: "(rfkcheck|checkmail)", fromMe: isPrivate, desc: "Check temp mail inbox", type: "tools" },
+  { pattern: "rfkcheck", fromMe: isPrivate, desc: "Check temp mail inbox", type: "tools" },
   async (message) => {
     const session = mailSessions.get(message.sender || message.jid);
-    if (!session) return await message.reply("⚠️ *Active Temp Mail ഇല്ല!* പുതിയതിനായി *.rfk* അയക്കുക.");
+    if (!session) return await message.reply("⚠️ *Active Temp Mail ഇല്ല!* പുതിയതിനായി *rfk* അയക്കുക.");
     const statusMsg = await message.reply("🔄 *ഇൻബോക്സ് പരിശോധിക്കുന്നു...*");
     try {
       const listRes = await fetch("https://api.mail.tm/messages", {
