@@ -6,7 +6,7 @@ let antiDeleteEnabled = true;
 let antiDeleteMode = "pm"; // "pm" (sends to your own inbox) or "chat" (sends in same chat)
 
 System({
-    pattern: "antidelete",
+    pattern: "antidelete ?(.*)",
     alias: ["adl", "antidel"],
     fromMe: isPrivate,
     desc: "Manage anti-delete messages (on/off/pm/chat)",
