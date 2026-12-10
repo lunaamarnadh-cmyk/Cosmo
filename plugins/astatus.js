@@ -1,5 +1,26 @@
 'use strict';
 
+/**
+ * Cosmo-Bot - Auto Status View
+ *
+ * Views every contact's status the moment it is posted (and can react to it too).
+ *
+ *   .autostatus                      -> status / help
+ *   .autostatus on | off             -> auto view on/off
+ *   .autostatus react on | off       -> auto react (default off)
+ *   .autostatus emoji ❤️ 🔥 😍        -> emojis used for reactions (random pick)
+ *   .autostatus delay 0              -> seconds to wait before viewing (0 = instant)
+ *   .autostatus ignore add 9198...   -> never view/react to this number
+ *   .autostatus ignore del 9198...
+ *   .autostatus ignore list
+ *   .autostatus reset
+ *
+ * Notes:
+ *   - If YOUR WhatsApp "read receipts" are off, contacts will not see that you viewed
+ *     their status (WhatsApp rule), the bot still marks it as viewed.
+ *   - Only statuses that arrive while the bot is running are handled.
+ */
+
 const { Cosmo, dbController } = require('../lib');
 
 const DB_NAME = 'autostatus';
@@ -23,7 +44,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const digits = (j) => String(j || '').split('@')[0].split(':')[0].replace(/\D/g, '');
 
 const hooked = new WeakSet();
-const seen = new Set();
+const seen = new Set();   // status ids already handled
 
 function posterOf(m) {
   const k = m.key || {};
@@ -37,7 +58,7 @@ function isIgnored(m) {
 }
 
 async function handleStatus(sock, m) {
-  const id = m.key?.id;
+  const id = m.key.id;
   if (!id || seen.has(id)) return;
   seen.add(id);
   if (seen.size > 2000) seen.delete(seen.values().next().value);
@@ -72,21 +93,20 @@ async function handleStatus(sock, m) {
       log('react failed:', e.message);
     }
   }
-  if ((state.viewed + state.reacted) % 5 === 0) saveState();
+  if ((state.viewed + state.reacted) % 10 === 0) saveState();
 }
 
 function ensureListener(sock) {
-  if (!sock?.ev || hooked.has(sock)) return;
+  if (hooked.has(sock) || !sock?.ev) return;
   hooked.add(sock);
-  log('listener attached');
-  sock.ev.on('messages.upsert', async ({ messages }) => {
-    if (!state.enabled || !Array.isArray(messages)) return;
+  log('listener hooked');
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (!state.enabled || type !== 'notify') return;
     for (const m of messages) {
       try {
         if (m.key?.remoteJid !== 'status@broadcast' || m.key.fromMe || !m.message) continue;
-        if (m.message.protocolMessage || m.message.senderKeyDistributionMessage) continue;
         const ts = Number(m.messageTimestamp) || 0;
-        if (ts && ts * 1000 < BOOT - 30000) continue;
+        if (ts && ts * 1000 < BOOT - 10000) continue;   // old statuses from history sync
         await handleStatus(sock, m);
       } catch (e) {
         log('error:', e.message);
@@ -96,19 +116,19 @@ function ensureListener(sock) {
 }
 
 Cosmo({ on: 'ready' }, (sock) => ensureListener(sock));
-Cosmo({ on: 'text' }, (ctx) => { if (ctx?.sock) ensureListener(ctx.sock); });
 
 const statusText = () => `*Auto status view*
 View: ${state.enabled ? 'ON' : 'OFF'} | React: ${state.react ? 'ON' : 'OFF'} | Delay: ${state.delay}s
 Emojis: ${state.emojis.join(' ') || '_none_'}
 Ignored: ${state.ignore.length ? state.ignore.join(', ') : '_none_'}
 Viewed: ${state.viewed} | Reacted: ${state.reacted}
-_autostatus on | off_
-_autostatus react on | off_
-_autostatus emoji ❤️ 🔥 😍_
-_autostatus delay 5_
-_autostatus ignore add | del | list <number>_
-_autostatus reset_`;
+
+_.autostatus on | off_
+_.autostatus react on | off_
+_.autostatus emoji ❤️ 🔥 😍_
+_.autostatus delay 5_
+_.autostatus ignore add | del | list <number>_
+_.autostatus reset_`;
 
 Cosmo({
   pattern: 'autostatus',
@@ -132,21 +152,21 @@ Cosmo({
     }
 
     if (cmd === 'react') {
-      if (!/^(on|off)$/i.test(a)) return void await reply('_Use: autostatus react on | off_');
+      if (!/^(on|off)$/i.test(a)) return void await reply('_Use: .autostatus react on | off_');
       state.react = a.toLowerCase() === 'on'; saveState();
       return void await reply(`_Auto react ${state.react ? 'enabled ✅' : 'disabled ❌'}_`);
     }
 
     if (cmd === 'emoji' || cmd === 'emojis') {
       const list = args.slice(1).join(' ').match(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu) || [];
-      if (!list.length) return void await reply('_Give at least one emoji: autostatus emoji ❤️ 🔥 😍_');
+      if (!list.length) return void await reply('_Give at least one emoji: .autostatus emoji ❤️ 🔥 😍_');
       state.emojis = [...new Set(list)].slice(0, 10); saveState();
       return void await reply(`_Reaction emojis: ${state.emojis.join(' ')}_`);
     }
 
     if (cmd === 'delay') {
       const n = Number(a);
-      if (!Number.isFinite(n) || n < 0 || n > 3600) return void await reply('_Use: autostatus delay 0-3600 (seconds)_');
+      if (!Number.isFinite(n) || n < 0 || n > 3600) return void await reply('_Use: .autostatus delay 0-3600 (seconds)_');
       state.delay = Math.round(n); saveState();
       return void await reply(`_Delay set to ${state.delay}s${state.delay ? '' : ' (instant)'}_`);
     }
@@ -156,7 +176,7 @@ Cosmo({
       if (act === 'list') return void await reply(state.ignore.length ? `*Ignored numbers*\n${state.ignore.join('\n')}` : '_No ignored numbers._');
       const num = digits(b);
       if (!['add', 'del', 'remove'].includes(act) || num.length < 8) {
-        return void await reply('_Use: autostatus ignore add 919XXXXXXXXX | del 919XXXXXXXXX | list_');
+        return void await reply('_Use: .autostatus ignore add 919XXXXXXXXX | del 919XXXXXXXXX | list_');
       }
       const set = new Set(state.ignore);
       if (act === 'add') set.add(num); else set.delete(num);
