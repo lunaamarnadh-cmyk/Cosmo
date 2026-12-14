@@ -9,6 +9,7 @@ const STATE_FILE = path.join(DATA_DIR, 'autoreact.json');
 
 const EMOJIS = ['❤️', '🔥', '✨', '⚡', '😍', '👍', '🎉', '💫', '💯', '😎'];
 const reactedIds = new Set();
+const attachedSockets = new WeakSet();
 
 function loadState() {
   try {
@@ -16,7 +17,7 @@ function loadState() {
       return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
     }
   } catch (_) {}
-  return { enabled: false };
+  return { enabled: true };
 }
 
 function saveState(state) {
@@ -28,6 +29,58 @@ function saveState(state) {
   } catch (_) {}
 }
 
+function attachAutoReact(sock) {
+  if (!sock || !sock.ev || attachedSockets.has(sock)) return;
+  attachedSockets.add(sock);
+
+  sock.ev.on('messages.upsert', async ({ messages }) => {
+    try {
+      const state = loadState();
+      if (!state.enabled || !Array.isArray(messages)) return;
+
+      for (const msg of messages) {
+        if (!msg || !msg.key || !msg.message) continue;
+        const jid = msg.key.remoteJid;
+        if (!jid || jid === 'status@broadcast') continue;
+
+        const msgId = msg.key.id;
+        if (!msgId || reactedIds.has(msgId)) continue;
+
+        // Unwrap ephemeral/viewOnce containers if present
+        const m =
+          msg.message.ephemeralMessage?.message ||
+          msg.message.viewOnceMessage?.message ||
+          msg.message.viewOnceMessageV2?.message ||
+          msg.message;
+
+        // React ONLY to text messages (ignores audio, image, video, sticker, reactions)
+        const textBody = m.conversation || m.extendedTextMessage?.text || '';
+        if (!textBody) continue;
+
+        // Skip bot's own status/command boxes
+        if (textBody.includes('RFK BOT') || textBody.includes('COSMO IS STARTED')) continue;
+
+        reactedIds.add(msgId);
+        if (reactedIds.size > 500) {
+          const first = reactedIds.values().next().value;
+          reactedIds.delete(first);
+        }
+
+        const randomEmoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+        await sock.sendMessage(jid, {
+          react: {
+            text: randomEmoji,
+            key: msg.key,
+          },
+        });
+      }
+    } catch (_) {}
+  });
+}
+
+// Attach directly to Baileys socket on startup and on any command
+Cosmo({ on: 'ready' }, (sock) => attachAutoReact(sock));
+
 Cosmo({
   pattern: 'rfkreact ?(.*)',
   alias: ['ar', 'reactall'],
@@ -36,6 +89,8 @@ Cosmo({
   type: 'owner',
 }, async (ctx) => {
   const { sock, msg, jid } = ctx;
+  attachAutoReact(sock);
+
   const fullText = String(
     ctx.match ||
     ctx.body ||
@@ -75,43 +130,4 @@ Cosmo({
     },
     { quoted: msg }
   );
-});
-
-// React ONLY to text messages (both incoming and your own, ignoring audio/media/bot boxes)
-Cosmo({
-  on: 'text',
-  dontAddCommandList: true,
-}, async (ctx) => {
-  try {
-    const state = loadState();
-    if (!state.enabled) return;
-
-    const { sock, msg, jid } = ctx;
-    if (!sock || !msg || !msg.key || !jid) return;
-    if (jid === 'status@broadcast') return;
-
-    const msgId = msg.key.id;
-    if (!msgId || reactedIds.has(msgId)) return;
-
-    const m = msg.message || {};
-    const textBody = m.conversation || m.extendedTextMessage?.text || '';
-    if (!textBody) return;
-
-    // Ignore bot's own formatted replies so it doesn't react to itself
-    if (textBody.includes('RFK BOT') || textBody.includes('COSMO IS STARTED')) return;
-
-    reactedIds.add(msgId);
-    if (reactedIds.size > 500) {
-      const first = reactedIds.values().next().value;
-      reactedIds.delete(first);
-    }
-
-    const randomEmoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
-    await sock.sendMessage(jid, {
-      react: {
-        text: randomEmoji,
-        key: msg.key,
-      },
-    });
-  } catch (_) {}
 });
