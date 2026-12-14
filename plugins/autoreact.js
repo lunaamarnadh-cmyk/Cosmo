@@ -53,12 +53,23 @@ function attachAutoReact(sock) {
           msg.message.viewOnceMessageV2?.message ||
           msg.message;
 
-        // React ONLY to text messages (ignores audio, image, video, sticker, reactions)
-        const textBody = m.conversation || m.extendedTextMessage?.text || '';
-        if (!textBody) continue;
+        // Ignore reaction messages themselves or system protocol messages
+        if (m.reactionMessage || m.protocolMessage) continue;
 
+        const textBody = m.conversation || m.extendedTextMessage?.text || '';
         // Skip bot's own status/command boxes
         if (textBody.includes('RFK BOT') || textBody.includes('COSMO IS STARTED')) continue;
+
+        // Check if it's any valid message (text, voice/audio, image, video, sticker, document)
+        const hasValidContent = Boolean(
+          textBody ||
+          m.audioMessage ||
+          m.imageMessage ||
+          m.videoMessage ||
+          m.stickerMessage ||
+          m.documentMessage
+        );
+        if (!hasValidContent) continue;
 
         reactedIds.add(msgId);
         if (reactedIds.size > 500) {
@@ -78,14 +89,13 @@ function attachAutoReact(sock) {
   });
 }
 
-// Attach directly to Baileys socket on startup and on any command
 Cosmo({ on: 'ready' }, (sock) => attachAutoReact(sock));
 
 Cosmo({
   pattern: 'rfkreact ?(.*)',
   alias: ['ar', 'reactall'],
   fromMe: true,
-  desc: () => 'Turn RFK Auto Reaction ON or OFF (Text messages only)',
+  desc: () => 'Turn RFK Auto Reaction ON or OFF (All messages including Voice)',
   type: 'owner',
 }, async (ctx) => {
   const { sock, msg, jid } = ctx;
@@ -107,7 +117,7 @@ Cosmo({
     saveState(state);
     return await sock.sendMessage(
       jid,
-      { text: '╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\n┃ ✅ *Auto Reaction (Text Only):* _ON_\n╰━━━━━━━━━━━━━━━━━━╯' },
+      { text: '╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\n┃ ✅ *Auto Reaction (All Messages):* _ON_\n╰━━━━━━━━━━━━━━━━━━╯' },
       { quoted: msg }
     );
   }
@@ -126,7 +136,7 @@ Cosmo({
   return await sock.sendMessage(
     jid,
     {
-      text: `╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\n┃ ⚡ *Auto Reaction (Text Only):* _${statusText}_\n┃ 📌 *Usage:*\n┃ • _rfkreact on_\n┃ • _rfkreact off_\n╰━━━━━━━━━━━━━━━━━━╯`,
+      text: `╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\n┃ ⚡ *Auto Reaction (All Messages):* _${statusText}_\n┃ 📌 *Usage:*\n┃ • _rfkreact on_\n┃ • _rfkreact off_\n╰━━━━━━━━━━━━━━━━━━╯`,
     },
     { quoted: msg }
   );
