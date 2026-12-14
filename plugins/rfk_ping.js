@@ -2,16 +2,23 @@
 
 const { Cosmo } = require('../lib');
 
-Cosmo({
-  pattern: 'ping',
-  alias: ['speed', 'p'],
-  fromMe: false,
-  desc: () => 'Check RFK BOT response speed without Edited label',
-  type: 'info',
-}, async (ctx) => {
-  const { sock, msg, jid } = ctx;
-  const start = Date.now();
-  const ms = Math.max(1, Date.now() - start);
-  const text = `╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\n┃ ⚡ *Latency:* _${ms}ms_\n╰━━━━━━━━━━━━━━━━━━╯`;
-  await sock.sendMessage(jid, { text }, { quoted: msg });
-});
+const hooked = new WeakSet();
+
+function hookNoEditPing(sock) {
+  if (!sock || hooked.has(sock) || typeof sock.sendMessage !== 'function') return;
+  hooked.add(sock);
+
+  const origSend = sock.sendMessage.bind(sock);
+  sock.sendMessage = async (jid, content, options) => {
+    if (content && content.edit && typeof content.text === 'string' && content.text.includes('Latency:')) {
+      try {
+        await origSend(jid, { delete: content.edit });
+      } catch (_) {}
+      const cleanText = content.text.replace(/\*?Cosmo!\*?\s*/gi, '').trim();
+      return await origSend(jid, { text: cleanText }, options);
+    }
+    return await origSend(jid, content, options);
+  };
+}
+
+Cosmo({ on: 'ready' }, (sock) => hookNoEditPing(sock));

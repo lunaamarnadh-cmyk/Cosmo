@@ -1134,5 +1134,6 @@
     "USAGE": "*Example:*\n*reply to a text and : fancy 7*\n*or*\n*use : fancy hy 5*\n*or*\n*use : fancy 5 hy*",
     "CODES": "*Numeric codes:*",
     "HINT": "_Send_ *.fancy 12 {v1}* _for one style only_"
-  }
+  },
+  "COSMO_LATENCY_MS": "╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\\n┃ ⚡ *Latency:* _{v1}ms_\\n╰━━━━━━━━━━━━━━━━━━╯"
 }
