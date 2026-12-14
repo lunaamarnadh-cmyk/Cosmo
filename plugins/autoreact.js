@@ -28,27 +28,35 @@ function saveState(state) {
 }
 
 Cosmo({
-  pattern: 'autoreact ?(.*)',
-  alias: ['areact', 'autoreaction'],
+  pattern: 'rfkreact ?(.*)',
+  alias: ['ar', 'reactall'],
   fromMe: true,
-  desc: () => 'Turn Auto Reaction ON or OFF',
+  desc: () => 'Turn RFK Auto Reaction ON or OFF (Text messages only)',
   type: 'owner',
 }, async (ctx) => {
-  const { sock, msg, jid, match } = ctx;
-  const arg = String(match || '').trim().toLowerCase();
+  const { sock, msg, jid } = ctx;
+  const fullText = String(
+    ctx.match ||
+    ctx.body ||
+    ctx.text ||
+    msg?.message?.conversation ||
+    msg?.message?.extendedTextMessage?.text ||
+    ''
+  ).trim().toLowerCase();
+
   const state = loadState();
 
-  if (arg === 'on' || arg === 'enable' || arg === 'true') {
+  if (/\bon\b|\benable\b|\btrue\b/.test(fullText)) {
     state.enabled = true;
     saveState(state);
     return await sock.sendMessage(
       jid,
-      { text: '╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\n┃ ✅ *Auto Reaction:* _ON_\n╰━━━━━━━━━━━━━━━━━━╯' },
+      { text: '╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\n┃ ✅ *Auto Reaction (Text Only):* _ON_\n╰━━━━━━━━━━━━━━━━━━╯' },
       { quoted: msg }
     );
   }
 
-  if (arg === 'off' || arg === 'disable' || arg === 'false') {
+  if (/\boff\b|\bdisable\b|\bfalse\b/.test(fullText)) {
     state.enabled = false;
     saveState(state);
     return await sock.sendMessage(
@@ -62,14 +70,15 @@ Cosmo({
   return await sock.sendMessage(
     jid,
     {
-      text: `╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\n┃ ⚡ *Auto Reaction Status:* _${statusText}_\n┃ 📌 *Usage:*\n┃ • _autoreact on_\n┃ • _autoreact off_\n╰━━━━━━━━━━━━━━━━━━╯`,
+      text: `╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\n┃ ⚡ *Auto Reaction (Text Only):* _${statusText}_\n┃ 📌 *Usage:*\n┃ • _rfkreact on_\n┃ • _rfkreact off_\n╰━━━━━━━━━━━━━━━━━━╯`,
     },
     { quoted: msg }
   );
 });
 
+// React ONLY to incoming text messages (ignores audio, images, stickers, videos, status)
 Cosmo({
-  on: 'message',
+  on: 'text',
   dontAddCommandList: true,
 }, async (ctx) => {
   try {
@@ -79,6 +88,10 @@ Cosmo({
     const { sock, msg, jid } = ctx;
     if (!sock || !msg || !msg.key || !jid) return;
     if (jid === 'status@broadcast' || msg.key.fromMe) return;
+
+    const m = msg.message || {};
+    const isTextMessage = Boolean(m.conversation || m.extendedTextMessage?.text);
+    if (!isTextMessage) return;
 
     const randomEmoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
     await sock.sendMessage(jid, {
