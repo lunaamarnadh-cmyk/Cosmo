@@ -80,7 +80,7 @@ async function renderPageMenu(message, pageNum) {
   text += [
     `📖 *Change Page:* Type *rfkmenu ${nextPage}* (or *next*)`,
     `📑 *Full List:* Type *rfkmenu all*`,
-    `> *RFK BOT*`,
+    `> *⏤͟͞⛧͢𝗝 𝐮 𝐧 𝗢 _ 𝗚 𝐚 𝐦 𝐞 𝗥⃟⃪➣*`,
   ].join("\n");
 
   return await message.reply(text);
@@ -106,7 +106,7 @@ System(
         }
         fullText += `╰──────────────────╯\n\n`;
       }
-      fullText += `> *RFK BOT*`;
+      fullText += `> *⏤͟͞⛧͢𝗝 𝐮 𝐧 𝗢 _ 𝗚 𝐚 𝐦 𝐞 𝗥⃟⃪➣*`;
       return await message.reply(fullText);
     }
 
