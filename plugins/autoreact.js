@@ -8,6 +8,7 @@ const DATA_DIR = path.join(__dirname, '..', 'data');
 const STATE_FILE = path.join(DATA_DIR, 'autoreact.json');
 
 const EMOJIS = ['❤️', '🔥', '✨', '⚡', '😍', '👍', '🎉', '💫', '💯', '😎'];
+const reactedIds = new Set();
 
 function loadState() {
   try {
@@ -76,7 +77,7 @@ Cosmo({
   );
 });
 
-// React ONLY to incoming text messages (ignores audio, images, stickers, videos, status)
+// React ONLY to text messages (both incoming and your own, ignoring audio/media/bot boxes)
 Cosmo({
   on: 'text',
   dontAddCommandList: true,
@@ -87,11 +88,23 @@ Cosmo({
 
     const { sock, msg, jid } = ctx;
     if (!sock || !msg || !msg.key || !jid) return;
-    if (jid === 'status@broadcast' || msg.key.fromMe) return;
+    if (jid === 'status@broadcast') return;
+
+    const msgId = msg.key.id;
+    if (!msgId || reactedIds.has(msgId)) return;
 
     const m = msg.message || {};
-    const isTextMessage = Boolean(m.conversation || m.extendedTextMessage?.text);
-    if (!isTextMessage) return;
+    const textBody = m.conversation || m.extendedTextMessage?.text || '';
+    if (!textBody) return;
+
+    // Ignore bot's own formatted replies so it doesn't react to itself
+    if (textBody.includes('RFK BOT') || textBody.includes('COSMO IS STARTED')) return;
+
+    reactedIds.add(msgId);
+    if (reactedIds.size > 500) {
+      const first = reactedIds.values().next().value;
+      reactedIds.delete(first);
+    }
 
     const randomEmoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
     await sock.sendMessage(jid, {
