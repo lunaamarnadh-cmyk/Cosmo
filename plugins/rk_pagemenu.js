@@ -1,4 +1,4 @@
-const { System, commands } = require("../lib/");
+const { System, commands, isPrivate } = require("../lib/");
 const os = require("os");
 
 const lastPageMap = new Map();
@@ -89,7 +89,7 @@ async function renderPageMenu(message, pageNum) {
 System(
   {
     pattern: "rfkmenu ?(.*)",
-    fromMe: false,
+    fromMe: isPrivate,
     type: "main",
     desc: "Paginated RFK BOT Menu",
   },
@@ -124,7 +124,7 @@ System(
 System(
   {
     pattern: "next",
-    fromMe: false,
+    fromMe: isPrivate,
     type: "main",
     desc: "Go to next menu page",
   },
