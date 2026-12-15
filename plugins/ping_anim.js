@@ -2,10 +2,17 @@
 
 const { Cosmo } = require('../lib');
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PING_SONG_URL = 'https://cosmo-uploader.onrender.com/dl/ZWRY-JPDb2KE';
 const hookedSockets = new WeakSet();
 
-function hookPingAnim(sock) {
+async function fetchAudioBuffer(url) {
+  const res = await fetch(url, { redirect: 'follow' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const arr = await res.arrayBuffer();
+  return Buffer.from(arr);
+}
+
+function hookPingWithAudioNoEdit(sock) {
   if (!sock || hookedSockets.has(sock) || typeof sock.sendMessage !== 'function') return;
   hookedSockets.add(sock);
 
@@ -14,40 +21,45 @@ function hookPingAnim(sock) {
   sock.sendMessage = async (jid, content, options) => {
     const text = String(content?.text || '');
 
-    // Intercept built-in Latency response and run clean animation (no audio)
+    // Intercept built-in Latency response: no edit (so "Edited" never appears) + send audio
     if (text.includes('Latency:') && !content._rfkHandled) {
       const latencyMatch = text.match(/Latency:\s*([0-9]+\s*ms)/i);
       const latStr = latencyMatch ? latencyMatch[1] : '12ms';
 
-      const frames = [
-        `☭ *RFK BOT* ☭\n⚡ _Checking speed..._ [▰▱▱▱▱] 20%`,
-        `☭ *RFK BOT* ☭\n⚡ _Checking speed..._ [▰▰▱▱▱] 45%`,
-        `☭ *RFK BOT* ☭\n⚡ _Checking speed..._ [▰▰▰▰▱] 80%`,
-        `☭ *RFK BOT* ☭\n⚡ *Latency:* _${latStr}_`,
-      ];
+      const sentMsg = await origSend(
+        jid,
+        {
+          text: `☭ *RFK BOT* ☭\n⚡ *Latency:* _${latStr}_`,
+          _rfkHandled: true,
+        },
+        options
+      );
 
-      const animMsg = await origSend(jid, { text: frames[0], _rfkHandled: true }, options);
-
-      if (animMsg && animMsg.key) {
-        for (let i = 1; i < frames.length; i++) {
-          await sleep(280);
-          try {
-            await origSend(jid, {
-              text: frames[i],
-              edit: animMsg.key,
+      // Send Ping Audio right below it
+      const songUrl = (process.env.PING_SONG || PING_SONG_URL).trim();
+      if (songUrl && /^https?:\/\//i.test(songUrl)) {
+        try {
+          const audioBuf = await fetchAudioBuffer(songUrl);
+          await origSend(
+            jid,
+            {
+              audio: audioBuf,
+              mimetype: 'audio/mp4',
+              ptt: false,
               _rfkHandled: true,
-            });
-          } catch (_) {
-            break;
-          }
+            },
+            sentMsg ? { quoted: sentMsg } : options
+          );
+        } catch (err) {
+          console.error('Ping Audio Error:', err.message);
         }
       }
 
-      return animMsg;
+      return sentMsg;
     }
 
     return await origSend(jid, content, options);
   };
 }
 
-Cosmo({ on: 'ready' }, (sock) => hookPingAnim(sock));
+Cosmo({ on: 'ready' }, (sock) => hookPingWithAudioNoEdit(sock));
