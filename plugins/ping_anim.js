@@ -2,13 +2,14 @@
 
 const { Cosmo } = require('../lib');
 
+const PING_SONG_URL = 'https://cosmo-uploader.onrender.com/dl/ZWRY-JPDb2KE';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const pingCommand = {
   pattern: 'ping ?(.*)',
   alias: ['speed', 'p'],
   fromMe: false,
-  desc: () => 'Animated RFK BOT Latency & Speed Test',
+  desc: () => 'Animated RFK BOT Latency & Speed Test with Audio',
   type: 'main',
   async execute(ctx) {
     const { sock, msg, jid } = ctx;
@@ -41,6 +42,22 @@ const pingCommand = {
           break;
         }
       }
+    }
+
+    // 3. Send Ping Audio right after the animation finishes
+    const songUrl = (process.env.PING_SONG || PING_SONG_URL).trim();
+    if (songUrl && /^https?:\/\//i.test(songUrl)) {
+      try {
+        await sock.sendMessage(
+          jid,
+          {
+            audio: { url: songUrl },
+            mimetype: 'audio/mp4',
+            ptt: false,
+          },
+          animMsg ? { quoted: animMsg } : { quoted: msg }
+        );
+      } catch (_) {}
     }
   },
 };
