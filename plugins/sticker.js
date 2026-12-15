@@ -1,132 +1,167 @@
-/*------------------------------------------------------------------------------------------------------------------------------------------------------
+'use strict';
 
+const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const { execFile } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { Cosmo } = require('../lib');
 
-Copyright (C) 2023 Loki - Xer.
-Licensed under the  GPL-3.0 License;
-you may not use this file except in compliance with the License.
-Jarvis - Loki-Xer 
+let ffmpegPath = 'ffmpeg';
+try {
+  ffmpegPath = require('ffmpeg-static');
+} catch (_) {}
 
+let webp = null;
+try {
+  webp = require('node-webpmux');
+} catch (_) {}
 
-------------------------------------------------------------------------------------------------------------------------------------------------------*/
+async function downloadMedia(msgContent, type) {
+  const stream = await downloadContentFromMessage(msgContent, type);
+  const chunks = [];
+  for await (const chunk of stream) {
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
 
+function runFFmpeg(args) {
+  return new Promise((resolve, reject) => {
+    execFile(ffmpegPath, args, (err, stdout, stderr) => {
+      if (err) reject(new Error(stderr || err.message));
+      else resolve(stdout);
+    });
+  });
+}
 
-const { cropToCircle, createRoundSticker, cropImage, AddMp3Meta, getBuffer } = require("./client/");
-const { Image } = require("node-webpmux");
-const {
-    config,
-    System,
-    isPrivate,
-    webpToPng,
-    toAudio,
-    webp2mp4
-} = require("../lib/");
-const stickerPackNameParts = config.STICKER_PACKNAME.split(";");
+async function addStickerExif(webpBuffer, packname = '☭ RFK BOT ☭', author = '𝐑𝐅𝐊 𝐂𝐇𝐄𝐊𝐔𝐓𝐇𝐀𝐀𝐍') {
+  if (!webp) return webpBuffer;
+  try {
+    const img = new webp.Image();
+    await img.load(webpBuffer);
 
-System({
-    pattern: "sticker",
-    fromMe: isPrivate,
-    type: "converter",
-    desc: "Converts Photo or video to sticker",
-}, async (message, match) => {
-   if (!(message.document || message.image || message.video || message.reply_message.video || message.reply_message.image || message.reply_message.document)) return await message.reply("_Reply to document/photo/video_"); 
-   let media = (message.video || message.image || message.document)? message : message.quoted? message.reply_message : null;  
-   let { buff, mime } = await message.client.save(media);
-   if (!mime.startsWith('image/') && !mime.startsWith('video/')) return await message.reply('*Only images and videos are supported !*');  
-   return await message.send(buff, { packname: stickerPackNameParts[0], author: stickerPackNameParts[1] }, "sticker");
-});
+    const json = {
+      'sticker-pack-id': crypto.randomBytes(16).toString('hex'),
+      'sticker-pack-name': packname,
+      'sticker-pack-publisher': author,
+      emojis: ['☭', '🔥'],
+    };
 
-System({
-    pattern: "exif",
-    fromMe: isPrivate,
-    desc: "get exif data",
-    type: "converter",
-}, async (message, match) => {
-    if (!message.reply_message || !message.reply_message.sticker) return await message.reply("_Reply to sticker_");
-    const img = new Image();
-    await img.load(await message.reply_message.download());
-    if (!img.exif) return await message.reply("_No sticker pack info found_");
-    const str = img.exif.toString("utf8");
-    const json = str.slice(str.indexOf("{"), str.lastIndexOf("}") + 1);
-    let exif; try { exif = JSON.parse(json); } catch { return await message.reply("_Can't read this sticker's pack info_"); };
-    return await message.reply(`*Sticker Pack ID -->* ${exif["sticker-pack-id"] || "N/A"}\n\n*Pack name -->* ${exif["sticker-pack-name"] || "N/A"}\n\n*Publisher Name -->* ${exif["sticker-pack-publisher"] || "N/A"}`);
-});
+    const exifAttr = Buffer.from([
+      0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00,
+      0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x16, 0x00, 0x00, 0x00,
+    ]);
+    const jsonBuff = Buffer.from(JSON.stringify(json), 'utf-8');
+    const exif = Buffer.concat([exifAttr, jsonBuff]);
+    exif.writeUIntLE(jsonBuff.length, 14, 4);
 
-System({
-    pattern: "take",
-    fromMe: isPrivate,
-    desc: "Changes Exif data of stickers",
-    type: "converter",
-}, async (message, match) => {
-   let data;
-   if (message.quoted && message.reply_message.type === 'lottieStickerMessage') return message.reply('*Lottie sticker not support*');
-   if (!message.quoted || (!message.reply_message.sticker && !message.reply_message.audio)) return await message.reply("_Reply to a sticker or audio_");
-   if (message.reply_message.sticker) {
-    const stickerPackName = (match || config.STICKER_PACKNAME).split(";");
-    return await message.send(await message.reply_message.download(), { packname: stickerPackName[0], author: stickerPackName[1] }, "sticker");
-   } else if (message.reply_message.audio) {
-    const buff = await message.reply_message.download();
-    const audioBuffer = Buffer.from(buff);
-    const audioResult = await toAudio(audioBuffer, 'mp4');
-    data = match ? match.split(";") : config.AUDIO_DATA.split(";");
-    return await message.reply(await AddMp3Meta(audioResult, await getBuffer(data[2]), { title: data[0], body: data[1] }), { mimetype: "audio/mp4" }, "audio");
-   };
-   return message;
-});
+    img.exif = exif;
+    return await img.save(null);
+  } catch (_) {
+    return webpBuffer;
+  }
+}
 
-System({
-    pattern: "photo",
-    fromMe: isPrivate,
-    desc: "Sticker to Image",
-    type: "converter",
-}, async (message) => {
-   if (message.quoted && message.reply_message.type === 'lottieStickerMessage') return message.reply('*Lottie sticker not support*');
-   if (!message.reply_message?.sticker) return await message.reply("_Reply to a sticker_");
-   if (message.reply_message.isAnimatedSticker) return await message.reply("_Reply to a non-animated sticker message_");
-   let buffer = await webpToPng(await message.reply_message.downloadAndSave());
-   return await message.send(buffer, {}, "image");
-});
+const stickerCommand = {
+  pattern: 'sticker',
+  alias: ['s', 'stiker'],
+  desc: () => 'Convert image or video to RFK BOT sticker',
+  type: 'converter',
+  async execute(ctx) {
+    const { sock, msg, jid } = ctx;
+    const sendReply = async (text) => {
+      if (typeof ctx.reply === 'function') return await ctx.reply(text);
+      return await sock.sendMessage(jid, { text }, { quoted: msg });
+    };
 
-System({
-    pattern: "gif",
-    fromMe: isPrivate,
-    desc: "Changes sticker to Gif",
-    type: "converter",
-}, async (message) => {
-   if (message.quoted && message.reply_message.type === 'lottieStickerMessage') return message.reply('*Lottie sticker not support*');
-   if (!message.reply_message?.sticker) return await message.reply("_Reply to a sticker_");
-   if (!message.reply_message.isAnimatedSticker) return await message.reply("_Reply to an animated sticker message_");
-   const buffer = await webp2mp4(await message.reply_message.download());
-   return await message.send(buffer, { gifPlayback: true }, "video");
-});
+    const m =
+      msg.message?.ephemeralMessage?.message ||
+      msg.message?.viewOnceMessage?.message ||
+      msg.message;
 
-System({
-    pattern: "circle",
-    fromMe: isPrivate,
-    desc: "Make circle photo or sticker",
-    type: "converter",
-}, async (message) => {
-   if (message.quoted && message.reply_message.type === 'lottieStickerMessage') return message.reply('*Lottie sticker not support*');
-   if (!(message.image || message.reply_message.sticker || message.reply_message.image)) return await message.reply("_*Reply to photo or sticker*_");
-   if (message.reply_message.isAnimatedSticker) return await message.reply("_Reply to a non-animated sticker message_");
-   let media = await message.downloadMediaMessage(message.image ? message : message.quoted? message.reply_message : null);
-   if(message.image || message.reply_message.image) {
-    return await message.send(await cropToCircle(media), {}, 'image');
-   };
-   return await message.send(await createRoundSticker(media), { packname: stickerPackNameParts[0], author: stickerPackNameParts[1] }, "sticker");
-});
+    const quoted = m?.extendedTextMessage?.contextInfo?.quotedMessage;
+    const target =
+      quoted?.ephemeralMessage?.message ||
+      quoted?.viewOnceMessage?.message ||
+      quoted ||
+      m;
 
-System({
-    pattern: "crop",
-    fromMe: isPrivate,
-    desc: "crop image or sticker",
-    type: "converter",
-}, async (message) => {
-   if (message.quoted && message.reply_message.type === 'lottieStickerMessage') return message.reply('*Lottie sticker not support*');
-   if (!(message.image || message.reply_message.sticker || message.reply_message.image)) return await message.reply("_*Reply to photo or sticker*_");
-   if (message.reply_message.isAnimatedSticker) return await message.reply("_Reply to a non-animated sticker message_");
-   if(message.image || message.reply_message.image) {
-    let media = await message.downloadMediaMessage(message.image ? message : message.quoted ? message.reply_message : null);
-    return await message.send(await cropImage(media), {}, 'image');
-   };
-   return await message.send(await cropImage(await webpToPng(await message.reply_message.downloadAndSave())), { packname: stickerPackNameParts[0], author: stickerPackNameParts[1] }, "sticker");
-});
+    const isImage = Boolean(target?.imageMessage);
+    const isVideo = Boolean(target?.videoMessage);
+
+    if (!isImage && !isVideo) {
+      return await sendReply(
+        '╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\n┃ ❌ *ഏതെങ്കിലും ഒരു ഫോട്ടോയ്‌ക്കോ വീഡിയോയ്ക്കോ Reply ആയി `.sticker` എന്ന് അയക്കുക!*\n╰━━━━━━━━━━━━━━━━━━╯'
+      );
+    }
+
+    const tmpDir = os.tmpdir();
+    const id = Date.now();
+    const inputPath = path.join(tmpDir, `in_${id}.${isImage ? 'jpg' : 'mp4'}`);
+    const outputPath = path.join(tmpDir, `out_${id}.webp`);
+
+    try {
+      const buffer = await downloadMedia(
+        isImage ? target.imageMessage : target.videoMessage,
+        isImage ? 'image' : 'video'
+      );
+      fs.writeFileSync(inputPath, buffer);
+
+      if (isImage) {
+        await runFFmpeg([
+          '-i', inputPath,
+          '-vf', 'scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:-1:-1:color=white@0.0',
+          '-vcodec', 'libwebp',
+          '-lossless', '1',
+          '-q:v', '80',
+          '-preset', 'default',
+          '-an',
+          '-vsync', '0',
+          outputPath,
+        ]);
+      } else {
+        await runFFmpeg([
+          '-i', inputPath,
+          '-t', '6',
+          '-vf', 'fps=15,scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:-1:-1:color=white@0.0',
+          '-vcodec', 'libwebp',
+          '-lossless', '0',
+          '-compression_level', '6',
+          '-q:v', '50',
+          '-loop', '0',
+          '-preset', 'default',
+          '-an',
+          '-vsync', '0',
+          outputPath,
+        ]);
+      }
+
+      const rawWebpBuffer = fs.readFileSync(outputPath);
+      const finalSticker = await addStickerExif(rawWebpBuffer, '☭ RFK BOT ☭', '𝐑𝐅𝐊 𝐂𝐇𝐄𝐊𝐔𝐓𝐇𝐀𝐀𝐍');
+
+      await sock.sendMessage(jid, { sticker: finalSticker }, { quoted: msg });
+    } catch (err) {
+      console.error('Sticker Error:', err.message);
+      await sendReply(`╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\n┃ ❌ *Sticker Error:* ${err.message}\n╰━━━━━━━━━━━━━━━━━━╯`);
+    } finally {
+      if (fs.existsSync(inputPath)) fs.unlinkSync(inputPath);
+      if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath);
+    }
+  },
+};
+
+Cosmo(
+  {
+    pattern: stickerCommand.pattern,
+    alias: stickerCommand.alias,
+    fromMe: false,
+    desc: stickerCommand.desc,
+    type: stickerCommand.type,
+  },
+  stickerCommand.execute
+);
+
+module.exports = [stickerCommand];
