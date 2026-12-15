@@ -14,8 +14,14 @@ function hookMenuSong(sock) {
     const res = await origSend(jid, content, options);
     try {
       const bodyText = String(content?.text || content?.caption || '');
-      // Detect when the bot sends the menu message (contains RFK BOT & command list/owner)
-      if (bodyText.includes('RFK BOT') && (bodyText.includes('PREFIX') || bodyText.includes('OWNER') || bodyText.includes('PLUGINS') || bodyText.includes('╭'))) {
+      // Only trigger for actual Menu message (must contain MENU / PLUGINS / OWNER list, not status boxes)
+      const isActualMenu =
+        bodyText.includes('RFK BOT') &&
+        (bodyText.includes('PLUGINS') || bodyText.includes('OWNER') || bodyText.includes('MAIN')) &&
+        !bodyText.includes('Auto Reaction') &&
+        !bodyText.includes('Latency');
+
+      if (isActualMenu) {
         const songUrl = (process.env.MENU_SONG || MENU_SONG_URL).trim();
         if (songUrl && /^https?:\/\//i.test(songUrl)) {
           await origSend(
