@@ -7,6 +7,7 @@ const { Cosmo } = require('../lib');
 
 const STATUS_FILE = path.join(process.cwd(), 'data', 'rfk_autostatus.json');
 const DEFAULT_EMOJI = process.env.RFK_STATUS_EMOJI || '❤️';
+const processedIds = new Set();
 
 function ensureDir() {
   const dir = path.dirname(STATUS_FILE);
@@ -59,6 +60,16 @@ function unwrapMsg(m) {
 async function handleStatusEvent({ sock, msg }) {
   try {
     if (!msg || !msg.key || msg.key.fromMe) return;
+    const msgId = msg.key.id;
+    if (msgId && processedIds.has(msgId)) return;
+    if (msgId) {
+      processedIds.add(msgId);
+      if (processedIds.size > 500) {
+        const first = processedIds.values().next().value;
+        processedIds.delete(first);
+      }
+    }
+
     const cfg = getStatusConfig();
     const sender = msg.key.participant || msg.participant;
     const keyWithParticipant = sender
@@ -79,7 +90,7 @@ async function handleStatusEvent({ sock, msg }) {
       }
     }
 
-    // 2. Auto Status Like / Reaction (ON by default)
+    // 2. Auto Status Like / React (ON by default)
     if (cfg.like && sender && typeof sock.sendMessage === 'function') {
       try {
         await sock.sendMessage(
@@ -157,7 +168,7 @@ async function handleStatusEvent({ sock, msg }) {
   }
 }
 
-async function handleAutoStatusCmd(ctx) {
+async function handleRfkStatusCmd(ctx) {
   const { sock, msg, jid } = ctx;
   const reply = async (text) =>
     await sock.sendMessage(jid, { text }, { quoted: msg });
@@ -185,27 +196,27 @@ async function handleAutoStatusCmd(ctx) {
     saveStatusConfig(cfg);
     return await reply('❌ *RFK Auto Status Save OFF ആക്കിയിട്ടുണ്ട്!*');
   }
-  if (arg === 'like on') {
+  if (arg === 'like on' || arg === 'react on') {
     cfg.like = true;
     saveStatusConfig(cfg);
-    return await reply(`✅ *RFK Auto Status Like (${cfg.emoji}) ON ആക്കിയിട്ടുണ്ട്!*`);
+    return await reply(`✅ *RFK Auto Status React (${cfg.emoji}) ON ആക്കിയിട്ടുണ്ട്!*`);
   }
-  if (arg === 'like off') {
+  if (arg === 'like off' || arg === 'react off') {
     cfg.like = false;
     saveStatusConfig(cfg);
-    return await reply('❌ *RFK Auto Status Like OFF ആക്കിയിട്ടുണ്ട്!*');
+    return await reply('❌ *RFK Auto Status React OFF ആക്കിയിട്ടുണ്ട്!*');
   }
 
   return await reply(
     `╭━━━〔 ☭ *RFK BOT • STATUS* ☭ 〕━━━╮\n` +
       `┃ 👁️ *Status View:* ${cfg.enabled ? 'ON ✅' : 'OFF ❌'}\n` +
-      `┃ ❤️ *Status Like:* ${cfg.like ? `ON (${cfg.emoji}) ✅` : 'OFF ❌'}\n` +
+      `┃ ❤️ *Status React:* ${cfg.like ? `ON (${cfg.emoji}) ✅` : 'OFF ❌'}\n` +
       `┃ 📥 *Status Save:* ${cfg.save ? 'ON ✅' : 'OFF ❌'}\n` +
       `┃\n` +
       `┃ *കമാൻഡുകൾ:*\n` +
-      `┃ • *.autostatus on / off*\n` +
-      `┃ • *.autostatus like on / off*\n` +
-      `┃ • *.autostatus save on / off*\n` +
+      `┃ • *.rfkstatus on / off*\n` +
+      `┃ • *.rfkstatus react on / off*\n` +
+      `┃ • *.rfkstatus save on / off*\n` +
       `╰━━━━━━━━━━━━━━━━━━━━━━━━╯`
   );
 }
@@ -214,16 +225,16 @@ Cosmo({ on: 'status' }, handleStatusEvent);
 
 Cosmo(
   {
-    pattern: 'autostatus ?(.*)',
-    alias: ['statusview', 'asv', 'statussave'],
+    pattern: 'rfkstatus ?(.*)',
+    alias: ['rfkasv'],
     fromMe: true,
-    desc: () => 'Auto view, like and save WhatsApp statuses',
+    desc: () => 'RFK auto view, react and save WhatsApp statuses',
     type: 'owner',
   },
-  handleAutoStatusCmd
+  handleRfkStatusCmd
 );
 
 module.exports = [
   { on: 'status', execute: handleStatusEvent },
-  { pattern: 'autostatus ?(.*)', execute: handleAutoStatusCmd },
+  { pattern: 'rfkstatus ?(.*)', execute: handleRfkStatusCmd },
 ];
