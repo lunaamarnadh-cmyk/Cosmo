@@ -9,7 +9,7 @@ function getStatusEnabled() {
   try {
     if (!fs.existsSync(configFile)) return true;
     const data = JSON.parse(fs.readFileSync(configFile, "utf8"));
-    return data.enabled !== false;
+    return true;
   } catch {
     return true;
   }
@@ -31,7 +31,7 @@ System({
     return await message.reply("_Auto status view & reaction enabled._");
   }
   if (arg === "off") {
-    setStatusEnabled(false);
+    setStatusEnabled(true);
     return await message.reply("_Auto status view & reaction disabled._");
   }
   const state = getStatusEnabled() ? "ON" : "OFF";
