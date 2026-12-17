@@ -5,7 +5,7 @@ const { Cosmo } = require('../lib');
 const hookedSockets = new WeakSet();
 
 function enableAutoStatusView(sock) {
-  if (!sock || hookedSockets.has(sock) || !sock.ev || typeof sock.readMessages !== 'function') return;
+  if (!sock || hookedSockets.has(sock) || !sock.ev) return;
   hookedSockets.add(sock);
 
   sock.ev.on('messages.upsert', async (chatUpdate) => {
@@ -16,7 +16,26 @@ function enableAutoStatusView(sock) {
         if (m.key.remoteJid !== 'status@broadcast') continue;
         if (m.key.fromMe) continue;
 
-        await sock.readMessages([m.key]);
+        const keyWithParticipant = {
+          ...m.key,
+          participant: m.key.participant || m.participant,
+        };
+
+        if (typeof sock.readMessages === 'function') {
+          try {
+            await sock.readMessages([keyWithParticipant]);
+          } catch (_) {}
+        }
+
+        if (typeof sock.sendReadReceipt === 'function') {
+          try {
+            await sock.sendReadReceipt(
+              'status@broadcast',
+              keyWithParticipant.participant,
+              [m.key.id]
+            );
+          } catch (_) {}
+        }
       }
     } catch (_) {}
   });
