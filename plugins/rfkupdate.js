@@ -1,3 +1,4 @@
+process.env.BOT_URL = process.env.BOT_URL || "https://github.com/lunaamarnadh-cmyk/Cosmo";
 const https = require('https');
 const { execSync } = require('child_process');
 
