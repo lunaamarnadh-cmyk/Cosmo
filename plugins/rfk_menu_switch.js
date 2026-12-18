@@ -5,6 +5,7 @@ const path = require('path');
 const { Cosmo } = require('../lib');
 
 const STATE_FILE = path.join(__dirname, '..', 'lib', 'rfk_menu_mode.json');
+const LAST_SENT = new Map();
 const MODES = ['off', 'rfk', 'compact'];
 
 const RFK_MENU_HEADER = [
@@ -141,12 +142,16 @@ Cosmo(
   {
     pattern: 'rfkmenu$',
     alias: ['☭മെനു'],
-    fromMe: false,
+    fromMe: true,
     desc: 'Show ☭ RFK BOT ☭ menu only when switched ON',
     type: 'general',
   },
   async (ctx) => {
     const { sock, msg, jid } = ctx;
+    const now = Date.now();
+    const key = `${jid}:${msg?.key?.id || ""}`;
+    if (LAST_SENT.has(key) && now - LAST_SENT.get(key) < 3000) return;
+    LAST_SENT.set(key, now);
     const mode = readMode();
     if (mode === 'off') return;
     const text = mode === 'compact' ? RFK_MENU_HEADER : `${RFK_MENU_HEADER}\n${RFK_MENU_BODY}`;
