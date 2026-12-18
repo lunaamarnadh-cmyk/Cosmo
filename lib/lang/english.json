@@ -1122,7 +1122,7 @@
   },
   "x_tasks": {
     "GITHUB_RESPONDED": "GitHub responded {v1}",
-    "NO_GITHUB_REPO_CONFIGURED_SET": "No GitHub repo configured (set BOT_URL or UPDATE_REPO)",
+    "NO_GITHUB_REPO_CONFIGURED_SET": "RFK Cosmo Repo: https://github.com/lunaamarnadh-cmyk/Cosmo",
     "NO_COMMITS_FOUND": "No commits found",
     "NEW_COMMITS": "{v1} new commits",
     "A_NEW_COMMIT": "a new commit",
