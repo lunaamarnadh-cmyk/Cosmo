@@ -1135,5 +1135,6 @@
     "CODES": "*Numeric codes:*",
     "HINT": "_Send_ *.fancy 12 {v1}* _for one style only_"
   },
-  "COSMO_LATENCY_MS": "╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\\n┃ ⚡ *Latency:* _{v1}ms_\\n╰━━━━━━━━━━━━━━━━━━╯"
+  "COSMO_LATENCY_MS": "╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\\n┃ ⚡ *Latency:* _{v1}ms_\\n╰━━━━━━━━━━━━━━━━━━╯",
+  "NO_GITHUB_REPO_CONFIGURED_SET": "RFK Cosmo Repo: https://github.com/lunaamarnadh-cmyk/Cosmo"
 }
