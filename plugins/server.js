@@ -298,7 +298,7 @@ System({
 
 
 System({
-    pattern: "update",
+    pattern: "serverupdate_disabled",
     fromMe: true,
     type: "server",
     desc: "Checks for update.",
