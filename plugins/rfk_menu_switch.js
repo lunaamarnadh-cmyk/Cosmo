@@ -5,20 +5,19 @@ const path = require('path');
 const { Cosmo } = require('../lib');
 
 const STATE_FILE = path.join(__dirname, '..', 'lib', 'rfk_menu_mode.json');
-const LAST_SENT = new Map();
-const MODES = ['off', 'rfk', 'compact'];
+const MODES = ['off', 'rfk', 'shuttumani', 'compact'];
 
 const RFK_MENU_HEADER = [
   '╭━━━〔 ☭ 𝐑𝐅𝐊 𝐁𝐎𝐓 ☭ 〕━━━┈⊷',
-  '┃  ༝╭──────────',
-  '┃  ༝│ `OWNER    :` RFK MODS',
-  '┃  ༝│ `USER     :` vishnu',
-  '┃  ༝│ `COMMANDS :` 252',
-  '┃  ༝│ `MODE     :` private',
-  '┃  ༝│ `PLATFORM :` Render',
-  '┃  ༝│ `RAM      :` 19.50 GB / 30.65 GB',
-  '┃  ༝│ `VERSION  :` 1.0.2',
-  '┃  ༝╰─────────',
+  '┃⛯╭──────────────',
+  '┃⛯│ *owner*    : RFK MODS',
+  '┃⛯│ *user*     : vishnu',
+  '┃⛯│ *commands* : 252',
+  '┃⛯│ *mode*     : private',
+  '┃⛯│ *platform* : Render',
+  '┃⛯│ *ram*      : 19.50 GB / 30.65 GB',
+  '┃⛯│ *version*  : 1.0.2',
+  '┃⛯╰──────────────',
   '╰━━━━━━━━━━━━━━━┈⊷',
 ].join('\n');
 
@@ -80,12 +79,67 @@ const RFK_MENU_BODY = `
 
 _☭ RFK BOT ☭_`;
 
+const SHUTTUMANI_STYLE_BODY = `
+╭━━━━━━━━━━━━━━━┈⊷
+╽
+┃  ╭─────────────┈⊷
+┃  │  *info ⏎*
+┃  ╰┬────────────┈⊷
+┃  ┌┤
+┃  │ ☍  *menu*
+┃  │ ☍  *ping*
+┃  │ ☍  *runtime*
+┃  │ ☍  *alive*
+┃  │ ☍  *repo*
+┃  ╰─────────────┈⊷
+┃  ╭─────────────┈⊷
+┃  │  *utility ⏎*
+┃  ╰┬────────────┈⊷
+┃  ┌┤
+┃  │ ☍  *calc*
+┃  │ ☍  *trt*
+┃  │ ☍  *qr*
+┃  │ ☍  *fancy*
+┃  │ ☍  *textpdf*
+┃  ╰─────────────┈⊷
+┃  ╭─────────────┈⊷
+┃  │  *media ⏎*
+┃  ╰┬────────────┈⊷
+┃  ┌┤
+┃  │ ☍  *mp3*
+┃  │ ☍  *tts*
+┃  │ ☍  *sticker*
+┃  │ ☍  *crop*
+┃  │ ☍  *vv*
+┃  ╰─────────────┈⊷
+┃  ╭─────────────┈⊷
+┃  │  *tools & ai ⏎*
+┃  ╰┬────────────┈⊷
+┃  ┌┤
+┃  │ ☍  *imagine*
+┃  │ ☍  *summarize*
+┃  │ ☍  *song*
+┃  │ ☍  *rfk*
+┃  ╰─────────────┈⊷
+┃  ╭─────────────┈⊷
+┃  │  *group & owner ⏎*
+┃  ╰┬────────────┈⊷
+┃  ┌┤
+┃  │ ☍  *tagall*
+┃  │ ☍  *antilink*
+┃  │ ☍  *setvar*
+┃  │ ☍  *restart*
+┃  ╰─────────────┈⊷
+╰━━━━━━━━━━━┈⊷
+
+Made with 🤍 • _☭ RFK BOT ☭_`;
+
 function readMode() {
   try {
     const raw = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-    return MODES.includes(raw?.mode) ? raw.mode : 'off';
+    return MODES.includes(raw?.mode) ? raw.mode : 'shuttumani';
   } catch {
-    return 'off';
+    return 'shuttumani';
   }
 }
 
@@ -99,14 +153,14 @@ Cosmo(
     pattern: 'menuswitch ?(.*)',
     alias: ['മെനുസ്വിച്ച്', 'switchmenu'],
     fromMe: false,
-    desc: 'Switch ☭ RFK BOT ☭ menu (default OFF) while keeping menu audio untouched',
+    desc: 'Switch ☭ RFK BOT ☭ menu style while keeping menu audio untouched',
     type: 'general',
   },
   async (ctx) => {
     const { sock, msg, jid, match } = ctx;
     const arg = String(match?.[1] || '').trim().toLowerCase();
     const current = readMode();
-    const normalized = arg === 'on' ? 'rfk' : arg;
+    const normalized = arg === 'on' ? 'shuttumani' : arg === 'box' ? 'shuttumani' : arg;
 
     const next = !arg
       ? MODES[(MODES.indexOf(current) + 1) % MODES.length]
@@ -117,7 +171,7 @@ Cosmo(
     if (!next) {
       await sock.sendMessage(
         jid,
-        { text: `☭ ഉപയോഗം: menuswitch [off | on | rfk | compact]\nനിലവിലുള്ളത്: *${current}*` },
+        { text: `☭ ഉപയോഗം: menuswitch [off | rfk | shuttumani | compact]\nനിലവിലുള്ളത്: *${current}*` },
         { quoted: msg }
       );
       return;
@@ -143,18 +197,16 @@ Cosmo(
     pattern: 'rfkmenu$',
     alias: ['☭മെനു'],
     fromMe: true,
-    desc: 'Show ☭ RFK BOT ☭ menu only when switched ON',
+    desc: 'Show ☭ RFK BOT ☭ menu text without touching menu audio',
     type: 'general',
   },
   async (ctx) => {
     const { sock, msg, jid } = ctx;
-    const now = Date.now();
-    const key = `${jid}:${msg?.key?.id || ""}`;
-    if (LAST_SENT.has(key) && now - LAST_SENT.get(key) < 3000) return;
-    LAST_SENT.set(key, now);
     const mode = readMode();
     if (mode === 'off') return;
-    const text = mode === 'compact' ? RFK_MENU_HEADER : `${RFK_MENU_HEADER}\n${RFK_MENU_BODY}`;
+    let text = `${RFK_MENU_HEADER}\n${RFK_MENU_BODY}`;
+    if (mode === 'compact') text = RFK_MENU_HEADER;
+    if (mode === 'shuttumani') text = `${RFK_MENU_HEADER}\n${SHUTTUMANI_STYLE_BODY}`;
     await sock.sendMessage(jid, { text }, { quoted: msg });
   }
 );
