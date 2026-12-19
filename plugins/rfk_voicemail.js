@@ -3,12 +3,16 @@
 const fs = require('fs');
 const path = require('path');
 const { Cosmo } = require('../lib');
+
 let downloadContentFromMessage = null;
-try { ({ downloadContentFromMessage } = require('@whiskeysockets/baileys')); } catch (_) {}
+try {
+  ({ downloadContentFromMessage } = require('@whiskeysockets/baileys'));
+} catch (_) {}
 
 const STATE_FILE = path.join(__dirname, '..', 'lib', 'rfk_voicemail_state.json');
 const CUSTOM_AUDIO = path.join(__dirname, '..', 'lib', 'rfk_voicemail_custom.mp3');
 const DEFAULT_AUDIO = path.join(__dirname, '..', 'plugins', 'assets', 'voicemail.mp3');
+const DEFAULT_URL = 'https://cosmo-uploader.onrender.com/dl/VkzAdSGkB17d';
 
 function readState() {
   try {
@@ -18,16 +22,32 @@ function readState() {
       mimetype: raw?.mimetype || 'audio/mpeg',
       ptt: Boolean(raw?.ptt),
       customPath: raw?.customPath || null,
-      audioUrl: raw?.audioUrl || null,
+      audioUrl: raw?.audioUrl || DEFAULT_URL,
     };
   } catch {
-    return { active: false, mimetype: 'audio/mpeg', ptt: false, customPath: null, audioUrl: null };
+    return {
+      active: true,
+      mimetype: 'audio/mpeg',
+      ptt: true,
+      customPath: null,
+      audioUrl: DEFAULT_URL,
+    };
   }
 }
 
 function writeState(state) {
   fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
   fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n', 'utf8');
+}
+
+async function fetchAudioBuffer(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const contentType = res.headers.get('content-type') || '';
+  const arrBuf = await res.arrayBuffer();
+  const buf = Buffer.from(arrBuf);
+  if (!buf.length) throw new Error('Empty audio buffer');
+  return { buf, contentType };
 }
 
 async function sendVoiceMailAudio(sock, jid, quotedMsg = null) {
@@ -48,19 +68,34 @@ async function sendVoiceMailAudio(sock, jid, quotedMsg = null) {
     return 'custom';
   }
 
-  const url = state.audioUrl || process.env.RFK_VOICEMAIL_AUDIO_URL;
+  const url = state.audioUrl || process.env.RFK_VOICEMAIL_AUDIO_URL || DEFAULT_URL;
   if (url) {
-    const isOgg = /\.ogg(\?|$)/i.test(url);
-    await sock.sendMessage(
-      jid,
-      {
-        audio: { url },
-        mimetype: isOgg ? 'audio/ogg; codecs=opus' : 'audio/mpeg',
-        ptt: Boolean(state.ptt),
-      },
-      opts
-    );
-    return 'url';
+    try {
+      const { buf, contentType } = await fetchAudioBuffer(url);
+      const isOgg = contentType.includes('ogg') || /\.ogg(\?|$)/i.test(url);
+      await sock.sendMessage(
+        jid,
+        {
+          audio: buf,
+          mimetype: isOgg ? 'audio/ogg; codecs=opus' : 'audio/mpeg',
+          ptt: Boolean(state.ptt),
+        },
+        opts
+      );
+      return 'url-buffer';
+    } catch (_) {
+      const isOgg = /\.ogg(\?|$)/i.test(url);
+      await sock.sendMessage(
+        jid,
+        {
+          audio: { url },
+          mimetype: isOgg ? 'audio/ogg; codecs=opus' : 'audio/mpeg',
+          ptt: Boolean(state.ptt),
+        },
+        opts
+      );
+      return 'url-stream';
+    }
   }
 
   if (fs.existsSync(DEFAULT_AUDIO)) {
@@ -118,13 +153,38 @@ Cosmo(
         await sock.sendMessage(jid, { text: '⚠️ ശരിയായ `https://` ഓഡിയോ ലിങ്ക് നൽകുക.' }, { quoted: msg });
         return;
       }
-      writeState({ ...state, audioUrl: url, customPath: null });
-      await sock.sendMessage(jid, { text: '☭ *Voice Mail Audio URL Updated*' }, { quoted: msg });
+      try {
+        const { buf, contentType } = await fetchAudioBuffer(url);
+        const isOgg = contentType.includes('ogg') || /\.ogg(\?|$)/i.test(url);
+        const ext = isOgg ? '.ogg' : '.mp3';
+        const outPath = path.join(__dirname, '..', 'lib', `rfk_voicemail_custom${ext}`);
+        fs.writeFileSync(outPath, buf);
+        writeState({
+          ...state,
+          audioUrl: url,
+          customPath: outPath,
+          mimetype: isOgg ? 'audio/ogg; codecs=opus' : 'audio/mpeg',
+        });
+        await sock.sendMessage(jid, { text: '☭ *Voice Mail Audio Downloaded & Saved*' }, { quoted: msg });
+      } catch (err) {
+        writeState({ ...state, audioUrl: url, customPath: null });
+        await sock.sendMessage(
+          jid,
+          { text: `⚠️ URL ഡൗൺലോഡ് പരാജയപ്പെട്ടു (${err.message}). ലിങ്ക് സേവ് ചെയ്തിട്ടുണ്ട്.` },
+          { quoted: msg }
+        );
+      }
       return;
     }
 
     if (lower === 'reset') {
-      writeState({ active: state.active, mimetype: 'audio/mpeg', ptt: false, customPath: null, audioUrl: null });
+      writeState({
+        active: state.active,
+        mimetype: 'audio/mpeg',
+        ptt: false,
+        customPath: null,
+        audioUrl: DEFAULT_URL,
+      });
       await sock.sendMessage(jid, { text: '☭ *Voice Mail Reset to Default*' }, { quoted: msg });
       return;
     }
@@ -139,7 +199,7 @@ Cosmo(
 
     const quoted = msg?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const audioMsg = quoted?.audioMessage || msg?.message?.audioMessage;
-    if (audioMsg && typeof sock.downloadMediaMessage === 'function') {
+    if (audioMsg) {
       const target = quoted?.audioMessage
         ? {
             key: {
@@ -152,17 +212,22 @@ Cosmo(
         : msg;
 
       let media;
-      if (typeof sock.downloadMediaMessage === "function") {
-        media = await sock.downloadMediaMessage(target, "buffer");
+      if (typeof sock.downloadMediaMessage === 'function') {
+        media = await sock.downloadMediaMessage(target, 'buffer');
       } else if (downloadContentFromMessage) {
-        const stream = await downloadContentFromMessage(audioMsg, "audio");
+        const stream = await downloadContentFromMessage(audioMsg, 'audio');
         const chunks = [];
         for await (const chunk of stream) chunks.push(Buffer.from(chunk));
         media = Buffer.concat(chunks);
       } else {
-        await sock.sendMessage(jid, { text: "⚠️ Media downloader ലഭ്യമല്ല. `voicemail audio <URL>` ഉപയോഗിക്കുക." }, { quoted: msg });
+        await sock.sendMessage(
+          jid,
+          { text: '⚠️ Media downloader ലഭ്യമല്ല. `voicemail audio <URL>` ഉപയോഗിക്കുക.' },
+          { quoted: msg }
+        );
         return;
       }
+
       const buf = Buffer.isBuffer(media) ? media : Buffer.from(media);
       const mime = audioMsg.mimetype || 'audio/mpeg';
       const ext = mime.includes('ogg') ? '.ogg' : '.mp3';
@@ -180,7 +245,7 @@ Cosmo(
     }
 
     const hasCustom = state.customPath && fs.existsSync(state.customPath);
-    const hasUrl = Boolean(state.audioUrl || process.env.RFK_VOICEMAIL_AUDIO_URL);
+    const hasUrl = Boolean(state.audioUrl || process.env.RFK_VOICEMAIL_AUDIO_URL || DEFAULT_URL);
     const hasDefault = fs.existsSync(DEFAULT_AUDIO);
 
     await sock.sendMessage(
