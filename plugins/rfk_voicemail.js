@@ -3,6 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const { Cosmo } = require('../lib');
+let downloadContentFromMessage = null;
+try { ({ downloadContentFromMessage } = require('@whiskeysockets/baileys')); } catch (_) {}
 
 const STATE_FILE = path.join(__dirname, '..', 'lib', 'rfk_voicemail_state.json');
 const CUSTOM_AUDIO = path.join(__dirname, '..', 'lib', 'rfk_voicemail_custom.mp3');
@@ -149,7 +151,18 @@ Cosmo(
           }
         : msg;
 
-      const media = await sock.downloadMediaMessage(target, 'buffer');
+      let media;
+      if (typeof sock.downloadMediaMessage === "function") {
+        media = await sock.downloadMediaMessage(target, "buffer");
+      } else if (downloadContentFromMessage) {
+        const stream = await downloadContentFromMessage(audioMsg, "audio");
+        const chunks = [];
+        for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+        media = Buffer.concat(chunks);
+      } else {
+        await sock.sendMessage(jid, { text: "⚠️ Media downloader ലഭ്യമല്ല. `voicemail audio <URL>` ഉപയോഗിക്കുക." }, { quoted: msg });
+        return;
+      }
       const buf = Buffer.isBuffer(media) ? media : Buffer.from(media);
       const mime = audioMsg.mimetype || 'audio/mpeg';
       const ext = mime.includes('ogg') ? '.ogg' : '.mp3';
