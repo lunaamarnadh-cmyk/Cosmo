@@ -4,6 +4,13 @@ const fs = require('fs');
 const path = require('path');
 const { Cosmo } = require('../lib');
 
+let resolveSongPayload = null;
+try {
+  ({ resolveSongPayload } = require('./audio_setter'));
+} catch {
+  resolveSongPayload = null;
+}
+
 function getPluginCount() {
   try {
     const pluginsDir = path.join(__dirname);
@@ -22,18 +29,6 @@ function formatUptime(sec) {
   if (h > 0) return `${h}h ${m}m ${r}s`;
   if (m > 0) return `${m}m ${r}s`;
   return `${r}s`;
-}
-
-function findMenuSongPath() {
-  const candidates = [
-    path.join(process.cwd(), 'media', 'menu_song.mp3'),
-    path.join(process.cwd(), 'assets', 'menu_song.mp3'),
-    path.join(process.cwd(), 'menu_song.mp3'),
-  ];
-  for (const p of candidates) {
-    if (fs.existsSync(p)) return p;
-  }
-  return null;
 }
 
 function buildAlwaysOnRfkMenu(ctx) {
@@ -110,32 +105,36 @@ function buildAlwaysOnRfkMenu(ctx) {
 Cosmo(
   {
     pattern: '^(rfk|rfkmenu|rfk ?menu)$',
-    fromMe: false,
+    fromMe: true,
     desc: 'Always-on SPIDER-MD style RFK BOT menu with audio',
     type: 'general',
   },
   async (ctx) => {
-    const { sock, msg, jid, config } = ctx;
+    const { sock, msg, jid } = ctx;
     const text = buildAlwaysOnRfkMenu(ctx);
-    await sock.sendMessage(jid, { text }, { quoted: msg });
-
-    const audioUrl = config?.MENU_SONG || config?.MENU_AUDIO || process.env.MENU_SONG;
-    const audioPath = findMenuSongPath();
+    await sock.sendMessage(jid, { text, _rfkMenuAudioSent: true }, { quoted: msg });
 
     try {
-      if (audioUrl && /^https?:\/\//i.test(audioUrl)) {
-        await sock.sendMessage(
-          jid,
-          { audio: { url: audioUrl }, mimetype: 'audio/mpeg', ptt: false },
-          { quoted: msg }
-        );
-      } else if (audioPath) {
-        await sock.sendMessage(
-          jid,
-          { audio: fs.readFileSync(audioPath), mimetype: 'audio/mpeg', ptt: false },
-          { quoted: msg }
-        );
+      if (typeof resolveSongPayload === 'function') {
+        const song = await resolveSongPayload(ctx);
+        if (song?.audio) {
+          await sock.sendMessage(
+            jid,
+            { audio: song.audio, mimetype: song.mimetype || 'audio/mpeg', ptt: Boolean(song.ptt) },
+            { quoted: msg }
+          );
+          return;
+        }
       }
+      await sock.sendMessage(
+        jid,
+        {
+          audio: { url: 'https://cosmo-uploader.onrender.com/d1/dSYlTVQzqxD-' },
+          mimetype: 'audio/mpeg',
+          ptt: false,
+        },
+        { quoted: msg }
+      );
     } catch {
       // ഓഡിയോ കിട്ടിയില്ലെങ്കിൽ മെനു മാത്രം അയക്കും
     }
