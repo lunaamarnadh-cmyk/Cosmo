@@ -24,7 +24,19 @@ function formatUptime(sec) {
   return `${r}s`;
 }
 
-function buildAlwaysOnSpiderStyleMenu(ctx) {
+function findMenuSongPath() {
+  const candidates = [
+    path.join(process.cwd(), 'media', 'menu_song.mp3'),
+    path.join(process.cwd(), 'assets', 'menu_song.mp3'),
+    path.join(process.cwd(), 'menu_song.mp3'),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
+function buildAlwaysOnRfkMenu(ctx) {
   const cfg = ctx?.config || {};
   const botName = cfg.BOT_NAME || 'RFK BOT';
   const ownerName = cfg.BOT_OWNER || 'RFK MODS';
@@ -97,14 +109,35 @@ function buildAlwaysOnSpiderStyleMenu(ctx) {
 
 Cosmo(
   {
-    pattern: '^(menu|rfk|rfkmenu)$',
+    pattern: '^(rfk|rfkmenu|rfk ?menu)$',
     fromMe: false,
-    desc: 'Always-on SPIDER-MD style RFK BOT menu',
+    desc: 'Always-on SPIDER-MD style RFK BOT menu with audio',
     type: 'general',
   },
   async (ctx) => {
-    const { sock, msg, jid } = ctx;
-    const text = buildAlwaysOnSpiderStyleMenu(ctx);
+    const { sock, msg, jid, config } = ctx;
+    const text = buildAlwaysOnRfkMenu(ctx);
     await sock.sendMessage(jid, { text }, { quoted: msg });
+
+    const audioUrl = config?.MENU_SONG || config?.MENU_AUDIO || process.env.MENU_SONG;
+    const audioPath = findMenuSongPath();
+
+    try {
+      if (audioUrl && /^https?:\/\//i.test(audioUrl)) {
+        await sock.sendMessage(
+          jid,
+          { audio: { url: audioUrl }, mimetype: 'audio/mpeg', ptt: false },
+          { quoted: msg }
+        );
+      } else if (audioPath) {
+        await sock.sendMessage(
+          jid,
+          { audio: fs.readFileSync(audioPath), mimetype: 'audio/mpeg', ptt: false },
+          { quoted: msg }
+        );
+      }
+    } catch {
+      // ഓഡിയോ കിട്ടിയില്ലെങ്കിൽ മെനു മാത്രം അയക്കും
+    }
   }
 );
