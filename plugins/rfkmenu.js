@@ -97,7 +97,7 @@ function buildAlwaysOnSpiderStyleMenu(ctx) {
 
 Cosmo(
   {
-    pattern: '^(menu|rfk)$',
+    pattern: '^(menu|rfk|rfkmenu)$',
     fromMe: false,
     desc: 'Always-on SPIDER-MD style RFK BOT menu',
     type: 'general',
