@@ -1,62 +1,57 @@
-Cosmo(
-    {
-        pattern: "^(menu|rfk)$",
-        fromMe: false,
-        type: "main",
-        desc: "Custom RFK Menu"
-    },
-    async (message) => {
-        try {
-            const senderJid = message.sender || message.participant || message.key?.participant || message.key?.remoteJid || "";
-            const senderNum = String(senderJid).split(":")[0].split("@")[0] || "user";
+'use strict';
 
-            let menuText = `╭━━━〔 ☭ 𝐑𝐅𝐊 𝐌𝐎𝐃𝐒 ☭ 〕━━━╮\n`;
-            menuText += `┃ ☭ *𝐔𝐬𝐞𝐫 :* @${senderNum}\n`;
-            menuText += `┃ ☭ *𝐁𝐨𝐭 :* 乂𝐏𝐑𝐅𝐊 𝐁𝐎𝐓乂\n`;
-            menuText += `╰━━━━━━━━━━━━━━━━━━╯\n\n`;
+const fs = require('fs');
+const path = require('path');
+const { Cosmo } = require('../lib');
 
-            const rawCommands = Array.isArray(global.commands)
-                ? global.commands
-                : Array.isArray(global.cmdList)
-                ? global.cmdList
-                : [];
-
-            let cmdList = rawCommands
-                .filter((cmd) => cmd && cmd.pattern && !cmd.dontAddCommandList)
-                .map((cmd) => String(cmd.pattern).replace(/[^a-zA-Z0-9]/g, ""))
-                .filter((name) => name.length > 0 && name !== "menurfk");
-
-            cmdList = [...new Set(cmdList)].sort();
-
-            if (cmdList.length > 0) {
-                cmdList.forEach((cmd) => {
-                    menuText += `☭ .${cmd}\n`;
-                });
-            } else {
-                menuText += `☭ .menu\n☭ .rfk\n☭ .mention\n☭ .ping\n`;
-            }
-
-            menuText += `\n╰━━━〔 ☭ 𝐂𝐘𝐁𝐄𝐑 𝐂𝐇𝐄𝐊𝐔𝐓𝐇𝐀𝐀𝐍 ☭ 〕━━━╯`;
-
-            const sock = message.sock || message.client;
-            const jid = message.jid || message.chat || message.key?.remoteJid;
-            const mentions = senderJid ? [senderJid] : [];
-
-            if (sock && jid) {
-                return await sock.sendMessage(
-                    jid,
-                    { text: menuText, mentions },
-                    { quoted: message.msg || message }
-                );
-            }
-            if (typeof message.send === "function") {
-                return await message.send(menuText, { mentions });
-            }
-            if (typeof message.reply === "function") {
-                return await message.reply(menuText);
-            }
-        } catch (err) {
-            console.error("[RFKMENU ERROR]", err);
-        }
+function getCommandCount() {
+  try {
+    const pluginsDir = path.join(__dirname);
+    const files = fs.readdirSync(pluginsDir).filter((f) => f.endsWith('.js'));
+    let total = 0;
+    for (const file of files) {
+      const content = fs.readFileSync(path.join(pluginsDir, file), 'utf8');
+      const matches = content.match(/Cosmo\s*\(/g);
+      if (matches) total += matches.length;
     }
+    return total || 257;
+  } catch {
+    return 257;
+  }
+}
+
+function buildCompactMenu(ctx) {
+  const cfg = ctx?.config || {};
+  const botName = cfg.BOT_NAME || 'RFK BOT';
+  const ownerName = cfg.BOT_OWNER || 'RFK MODS';
+  const mode = String(cfg.MODE || 'private').toLowerCase();
+  const rawPrefix = typeof cfg.PREFIX === 'string' ? cfg.PREFIX.trim() : '';
+  const prefix = !rawPrefix || rawPrefix.toLowerCase() === 'none' ? '' : rawPrefix;
+  const ramUsed = (process.memoryUsage().rss / 1024 / 1024).toFixed(0);
+  const cmdCount = getCommandCount();
+
+  return [
+    '╭─〔 ☭ 𝐑𝐅𝐊 𝐁𝐎𝐓 ☭ 〕─',
+    `│ *Owner:* ${ownerName} | *Mode:* ${mode}`,
+    `│ *Cmds:* ${cmdCount} | *RAM:* ${ramUsed} MB`,
+    `│ *Prefix:* ${prefix || 'NONE'}`,
+    `│ ${prefix}menu · ${prefix}rfk · ${prefix}rmenu`,
+    `│ ${prefix}ping · ${prefix}alive · ${prefix}owner`,
+    `│ ${prefix}setmenusong · ${prefix}voicemail`,
+    `╰─ ${botName}`,
+  ].join('\n');
+}
+
+Cosmo(
+  {
+    pattern: '^(menu|rfk)$',
+    fromMe: false,
+    desc: 'Compact ☭ RFK BOT ☭ menu with command count',
+    type: 'general',
+  },
+  async (ctx) => {
+    const { sock, msg, jid } = ctx;
+    const text = buildCompactMenu(ctx);
+    await sock.sendMessage(jid, { text }, { quoted: msg });
+  }
 );
