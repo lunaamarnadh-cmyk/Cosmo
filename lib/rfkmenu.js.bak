@@ -20,7 +20,7 @@ function getCommandCount() {
   }
 }
 
-function buildCompactMenu(ctx) {
+function buildAlwaysOnRfkMenu(ctx) {
   const cfg = ctx?.config || {};
   const botName = cfg.BOT_NAME || 'RFK BOT';
   const ownerName = cfg.BOT_OWNER || 'RFK MODS';
@@ -46,12 +46,12 @@ Cosmo(
   {
     pattern: '^(menu|rfk)$',
     fromMe: false,
-    desc: 'Compact ☭ RFK BOT ☭ menu with command count',
+    desc: 'Always-on compact ☭ RFK BOT ☭ menu',
     type: 'general',
   },
   async (ctx) => {
     const { sock, msg, jid } = ctx;
-    const text = buildCompactMenu(ctx);
+    const text = buildAlwaysOnRfkMenu(ctx);
     await sock.sendMessage(jid, { text }, { quoted: msg });
   }
 );
