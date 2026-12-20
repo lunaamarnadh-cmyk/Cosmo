@@ -1,5 +1,4 @@
 
-cat << 'EOF' > ~/Cosmo/plugins/rfkrmenu.js
 const config = require("../config");
 
 async function sendVideoMenu(sock, m) {
@@ -16,25 +15,12 @@ async function sendVideoMenu(sock, m) {
   const videoUrl = config.MENU_VIDEO || "https://lokixer.onrender.com/file/hrywmlezviqge.mp4";
 
   const caption = [
-    `╭━━━〔 ☭ *${botName}* ☭ 〕━━━╮`,
-    `┃ ☭ *Owner*  : ${ownerName}`,
-    `┃ ☭ *Mode*   : ${mode}`,
-    `┃ ☭ *Prefix* : ${displayPrefix}`,
-    `╰━━━━━━━━━━━━━━━━━━╯`,
-    ``,
-    `╭━━━〔 ☭ *RFK COMMANDS* ☭ 〕━━━╮`,
-    `┃ ☭ ${cmdPrefix}menu`,
-    `┃ ☭ ${cmdPrefix}rfk`,
-    `┃ ☭ ${cmdPrefix}rmenu`,
-    `┃ ☭ ${cmdPrefix}ping`,
-    `┃ ☭ ${cmdPrefix}alive`,
-    `┃ ☭ ${cmdPrefix}owner`,
-    `┃ ☭ ${cmdPrefix}autostatus on`,
-    `┃ ☭ ${cmdPrefix}autostatus off`,
-    `╰━━━━━━━━━━━━━━━━━━━━━╯`,
-    ``,
-    `> *Powered by ${botName} | ${ownerName}*`
-  ].join("\n");
+  `╭─〔 ☭ RFK BOT ☭ 〕─`,
+  `│ ${cmdPrefix}menu · ${cmdPrefix}rfk · ${cmdPrefix}rmenu`,
+  `│ ${cmdPrefix}ping · ${cmdPrefix}alive · ${cmdPrefix}owner`,
+  `│ ${cmdPrefix}autostatus on/off · ${mode}`,
+  `╰─ ${botName} | ${ownerName}`
+].join("\n");
 
   const quoted = m?.msg || m;
 
@@ -81,4 +67,3 @@ module.exports = {
   on: sendVideoMenu
 };
 EOF
-node --check ~/Cosmo/plugins/rfkrmenu.js && echo "Syntax OK" && cd ~/Cosmo && git add plugins/rfkrmenu.js && git commit -m "Add sickle-hammer chest style RFK BOT and RFK MODS rmenu" && git pull --rebase origin main && git push origin main
