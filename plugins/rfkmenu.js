@@ -4,13 +4,6 @@ const fs = require('fs');
 const path = require('path');
 const { Cosmo } = require('../lib');
 
-let resolveSongPayload = null;
-try {
-  ({ resolveSongPayload } = require('./audio_setter'));
-} catch {
-  resolveSongPayload = null;
-}
-
 function getPluginCount() {
   try {
     const pluginsDir = path.join(__dirname);
@@ -104,39 +97,15 @@ function buildAlwaysOnRfkMenu(ctx) {
 
 Cosmo(
   {
-    pattern: '^(rfk|rfkmenu|rfk ?menu)$',
-    fromMe: true,
-    desc: 'Always-on SPIDER-MD style RFK BOT menu with audio',
+    pattern: 'rfkmenu',
+    alias: ['rfk', 'rfk menu'],
+    fromMe: false,
+    desc: 'Always-on SPIDER-MD style RFK BOT menu',
     type: 'general',
   },
   async (ctx) => {
     const { sock, msg, jid } = ctx;
     const text = buildAlwaysOnRfkMenu(ctx);
-    await sock.sendMessage(jid, { text, _rfkMenuAudioSent: true }, { quoted: msg });
-
-    try {
-      if (typeof resolveSongPayload === 'function') {
-        const song = await resolveSongPayload(ctx);
-        if (song?.audio) {
-          await sock.sendMessage(
-            jid,
-            { audio: song.audio, mimetype: song.mimetype || 'audio/mpeg', ptt: Boolean(song.ptt) },
-            { quoted: msg }
-          );
-          return;
-        }
-      }
-      await sock.sendMessage(
-        jid,
-        {
-          audio: { url: 'https://cosmo-uploader.onrender.com/d1/dSYlTVQzqxD-' },
-          mimetype: 'audio/mpeg',
-          ptt: false,
-        },
-        { quoted: msg }
-      );
-    } catch {
-      // ഓഡിയോ കിട്ടിയില്ലെങ്കിൽ മെനു മാത്രം അയക്കും
-    }
+    await sock.sendMessage(jid, { text }, { quoted: msg });
   }
 );
