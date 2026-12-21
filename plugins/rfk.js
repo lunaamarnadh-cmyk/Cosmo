@@ -1,10 +1,26 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
 const { Cosmo } = require('../lib');
 
 const GM_API = 'https://api.guerrillamail.com/ajax.php';
-const mailSessions = new Map();
+const STORE_PATH = path.join(__dirname, '..', 'lib', 'rfk_mail_cache', 'guerrilla_sessions.json');
+
+function loadStore() {
+  try {
+    if (!fs.existsSync(STORE_PATH)) return {};
+    return JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+function saveStore(obj) {
+  fs.mkdirSync(path.dirname(STORE_PATH), { recursive: true });
+  fs.writeFileSync(STORE_PATH, JSON.stringify(obj, null, 2));
+}
 
 function genPassword() {
   return 'Rfk@' + crypto.randomBytes(5).toString('hex');
@@ -45,7 +61,59 @@ async function createGuerrillaRfkMail(prefixInput = '') {
     email: `${user}@guerrillamailblock.com`,
     password: genPassword(),
     sidToken: data.sid_token,
+    updatedAt: Date.now(),
   };
+}
+
+async function sendInboxReply(sock, msg, jid, sess) {
+  const listRes = await fetch(
+    `${GM_API}?f=get_email_list&offset=0&sid_token=${encodeURIComponent(sess.sidToken)}`,
+    { headers: { 'User-Agent': 'Mozilla/5.0 (CosmoBot/1.0)' } }
+  );
+  const listData = await listRes.json();
+  const list = Array.isArray(listData.list) ? listData.list : [];
+
+  if (!list.length) {
+    await sock.sendMessage(
+      jid,
+      { text: `📭 *${sess.email}* ഇൻബോക്സിൽ ഇതുവരെ മെയിലുകൾ / OTP വന്നിട്ടില്ല.` },
+      { quoted: msg }
+    );
+    return;
+  }
+
+  const top = list[0];
+  let fullBody = top.mail_excerpt || '';
+  if (top.mail_id) {
+    try {
+      const detRes = await fetch(
+        `${GM_API}?f=fetch_email&email_id=${encodeURIComponent(top.mail_id)}&sid_token=${encodeURIComponent(sess.sidToken)}`,
+        { headers: { 'User-Agent': 'Mozilla/5.0 (CosmoBot/1.0)' } }
+      );
+      if (detRes.ok) {
+        const det = await detRes.json();
+        fullBody = det.mail_body || fullBody;
+      }
+    } catch {}
+  }
+
+  const cleanText = String(fullBody).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const otp = extractOtp(`${top.mail_subject || ''} ${cleanText}`);
+
+  await sock.sendMessage(
+    jid,
+    {
+      text: [
+        '📩 *RFK MAIL INBOX*',
+        `• *Email:* ${sess.email}`,
+        `• *From:* ${top.mail_from || 'unknown'}`,
+        `• *Subject:* ${top.mail_subject || '(no subject)'}`,
+        otp ? `• *OTP:* *${otp}*` : '• *OTP:* (മെയിലിൽ അക്കങ്ങൾ ഇല്ല)',
+        `• *Message:* ${cleanText.slice(0, 300) || '(empty)'}`,
+      ].join('\n'),
+    },
+    { quoted: msg }
+  );
 }
 
 Cosmo(
@@ -53,7 +121,7 @@ Cosmo(
     pattern: 'rfkmail',
     alias: ['rfkgen'],
     fromMe: false,
-    desc: 'RFK temp mail with password and OTP reader',
+    desc: 'RFK temp mail with persistent session and OTP reader',
     type: 'tools',
   },
   async (ctx) => {
@@ -61,10 +129,11 @@ Cosmo(
     const key = ctx?.sender || ctx?.msg?.key?.participant || jid;
     const args = getArgs(ctx);
     const sub = String(args[0] || '').toLowerCase();
+    const store = loadStore();
 
     try {
       if (sub === 'otp' || sub === 'check' || sub === 'inbox') {
-        const sess = mailSessions.get(key);
+        const sess = store[key];
         if (!sess) {
           await sock.sendMessage(
             jid,
@@ -73,60 +142,13 @@ Cosmo(
           );
           return;
         }
-
-        const listRes = await fetch(
-          `${GM_API}?f=get_email_list&offset=0&sid_token=${encodeURIComponent(sess.sidToken)}`,
-          { headers: { 'User-Agent': 'Mozilla/5.0 (CosmoBot/1.0)' } }
-        );
-        const listData = await listRes.json();
-        const list = Array.isArray(listData.list) ? listData.list : [];
-
-        if (!list.length) {
-          await sock.sendMessage(
-            jid,
-            { text: `📭 *${sess.email}* ഇൻബോക്സിൽ ഇതുവരെ മെയിലുകൾ / OTP വന്നിട്ടില്ല.` },
-            { quoted: msg }
-          );
-          return;
-        }
-
-        const top = list[0];
-        let fullBody = top.mail_excerpt || '';
-        if (top.mail_id) {
-          try {
-            const detRes = await fetch(
-              `${GM_API}?f=fetch_email&email_id=${encodeURIComponent(top.mail_id)}&sid_token=${encodeURIComponent(sess.sidToken)}`,
-              { headers: { 'User-Agent': 'Mozilla/5.0 (CosmoBot/1.0)' } }
-            );
-            if (detRes.ok) {
-              const det = await detRes.json();
-              fullBody = det.mail_body || fullBody;
-            }
-          } catch {}
-        }
-
-        const cleanText = String(fullBody).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-        const otp = extractOtp(`${top.mail_subject || ''} ${cleanText}`);
-
-        await sock.sendMessage(
-          jid,
-          {
-            text: [
-              '📩 *RFK MAIL INBOX*',
-              `• *Email:* ${sess.email}`,
-              `• *From:* ${top.mail_from || 'unknown'}`,
-              `• *Subject:* ${top.mail_subject || '(no subject)'}`,
-              otp ? `• *OTP:* *${otp}*` : '• *OTP:* കണ്ടെത്തിയില്ല',
-              `• *Message:* ${cleanText.slice(0, 220)}`,
-            ].join('\n'),
-          },
-          { quoted: msg }
-        );
+        await sendInboxReply(sock, msg, jid, sess);
         return;
       }
 
       const account = await createGuerrillaRfkMail(sub);
-      mailSessions.set(key, account);
+      store[key] = account;
+      saveStore(store);
 
       await sock.sendMessage(
         jid,
