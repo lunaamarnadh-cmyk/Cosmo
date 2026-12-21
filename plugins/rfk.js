@@ -1,26 +1,36 @@
 'use strict';
 
+const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Cosmo } = require('../lib');
 
+const DB_PATH = path.join(__dirname, '..', '.rfk_tempmails.json');
 const GM_API = 'https://api.guerrillamail.com/ajax.php';
-const MAILGW_API = 'https://api.mail.gw';
-const STORE_PATH = path.join(__dirname, '..', 'lib', 'rfk_mail_cache', 'sessions_v2.json');
 
-function loadStore() {
+function loadMailDB() {
   try {
-    if (!fs.existsSync(STORE_PATH)) return {};
-    return JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
-  } catch {
-    return {};
-  }
+    if (fs.existsSync(DB_PATH)) {
+      return JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+    }
+  } catch {}
+  return {};
 }
 
-function saveStore(obj) {
-  fs.mkdirSync(path.dirname(STORE_PATH), { recursive: true });
-  fs.writeFileSync(STORE_PATH, JSON.stringify(obj, null, 2));
+function saveMailDB(data) {
+  try {
+    fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
+  } catch {}
+}
+
+function randomString(len = 8) {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let out = '';
+  for (let i = 0; i < len; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
 }
 
 function extractOtp(text = '') {
@@ -28,195 +38,183 @@ function extractOtp(text = '') {
   return m ? m[1] : null;
 }
 
-function getArgs(ctx) {
-  const raw =
-    ctx?.msg?.message?.conversation ||
-    ctx?.msg?.message?.extendedTextMessage?.text ||
-    ctx?.body ||
-    '';
-  return String(raw).trim().split(/\s+/).slice(1);
+async function createMailTmAccount(customPrefix = '') {
+  const headers = {
+    Accept: 'application/ld+json, application/json',
+    'User-Agent': 'Mozilla/5.0 (CosmoBot/1.0; RFK-MODS)',
+  };
+  const domainRes = await axios.get('https://api.mail.tm/domains', { headers, timeout: 15000 });
+  const domains = domainRes.data?.['hydra:member'] || [];
+  const active = domains.find((d) => d && d.isActive !== false && d.domain);
+  if (!active) throw new Error('No mail domains available right now.');
+
+  const clean = String(customPrefix || '').toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  const user = clean.startsWith('rfk') ? clean : `rfk${clean || randomString(6)}`;
+  const address = `${user}@${active.domain}`;
+  const password = `Rfk#${crypto.randomBytes(5).toString('hex')}`;
+
+  await axios.post('https://api.mail.tm/accounts', { address, password }, { headers, timeout: 15000 });
+  const tokenRes = await axios.post('https://api.mail.tm/token', { address, password }, { headers, timeout: 15000 });
+
+  return {
+    provider: 'mailtm',
+    address,
+    password,
+    token: tokenRes.data.token,
+    createdAt: Date.now(),
+  };
 }
 
-async function createMailGwAccount(prefixInput = '') {
-  const domRes = await fetch(`${MAILGW_API}/domains`, {
-    headers: { Accept: 'application/json', 'User-Agent': 'CosmoBot/1.0' },
-  });
-  if (!domRes.ok) throw new Error(`mail.gw domains ${domRes.status}`);
-  const domData = await domRes.json();
-  const list = Array.isArray(domData['hydra:member']) ? domData['hydra:member'] : domData;
-  const active = list.find((d) => d && d.isActive !== false && d.domain);
-  if (!active) throw new Error('No active mail.gw domain');
+async function createGuerrillaFallback(customPrefix = '') {
+  const headers = { 'User-Agent': 'Mozilla/5.0 (CosmoBot/1.0)' };
+  const res = await axios.get(`${GM_API}?f=get_email_address&lang=en`, { headers, timeout: 15000 });
+  const sidToken = res.data?.sid_token;
+  if (!sidToken) throw new Error('Guerrilla init failed');
 
-  const clean = String(prefixInput || '').toLowerCase().replace(/[^a-z0-9._-]/g, '');
-  const user = clean.startsWith('rfk')
-    ? clean
-    : `rfk${clean || crypto.randomBytes(3).toString('hex')}`;
-  const password = 'Rfk!' + crypto.randomBytes(6).toString('hex');
-  let address = `${user}@${active.domain}`;
+  const clean = String(customPrefix || '').toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  const user = clean.startsWith('rfk') ? clean : `rfk${clean || randomString(5)}`;
 
-  let accRes = await fetch(`${MAILGW_API}/accounts`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'User-Agent': 'CosmoBot/1.0' },
-    body: JSON.stringify({ address, password }),
-  });
-
-  if (accRes.status === 422 || accRes.status === 409) {
-    address = `${user}${crypto.randomBytes(2).toString('hex')}@${active.domain}`;
-    accRes = await fetch(`${MAILGW_API}/accounts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'CosmoBot/1.0' },
-      body: JSON.stringify({ address, password }),
-    });
-  }
-  if (!accRes.ok) throw new Error(`mail.gw create ${accRes.status}`);
-
-  const tokRes = await fetch(`${MAILGW_API}/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'User-Agent': 'CosmoBot/1.0' },
-    body: JSON.stringify({ address, password }),
-  });
-  if (!tokRes.ok) throw new Error(`mail.gw token ${tokRes.status}`);
-  const tokData = await tokRes.json();
-
-  return { provider: 'mailgw', address, password, token: tokData.token };
-}
-
-async function createGuerrillaAccount(prefixInput = '') {
-  const res = await fetch(`${GM_API}?f=get_email_address&lang=en`, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (CosmoBot/1.0)' },
-  });
-  if (!res.ok) throw new Error(`Guerrilla ${res.status}`);
-  const data = await res.json();
-
-  const clean = String(prefixInput || '').toLowerCase().replace(/[^a-z0-9._-]/g, '');
-  const user = clean.startsWith('rfk')
-    ? clean
-    : `rfk${clean || crypto.randomBytes(2).toString('hex')}`;
-
-  const setRes = await fetch(
-    `${GM_API}?f=set_email_user&email_user=${encodeURIComponent(user)}&sid_token=${encodeURIComponent(data.sid_token)}`,
-    { headers: { 'User-Agent': 'Mozilla/5.0 (CosmoBot/1.0)' } }
-  );
-  const setData = setRes.ok ? await setRes.json() : {};
+  let setData = {};
+  try {
+    const setRes = await axios.get(
+      `${GM_API}?f=set_email_user&email_user=${encodeURIComponent(user)}&sid_token=${encodeURIComponent(sidToken)}`,
+      { headers, timeout: 15000 }
+    );
+    setData = setRes.data || {};
+  } catch {}
 
   return {
     provider: 'guerrilla',
-    address: setData.email_addr || `${user}@guerrillamail.com`,
+    address: setData.email_addr || `${user}@guerrillamailblock.com`,
     password: null,
-    sidToken: setData.sid_token || data.sid_token,
+    sidToken: setData.sid_token || sidToken,
+    createdAt: Date.now(),
   };
+}
+
+async function fetchInboxMessages(acc) {
+  if (acc.provider === 'mailtm' && acc.token) {
+    const res = await axios.get('https://api.mail.tm/messages', {
+      headers: { Authorization: `Bearer ${acc.token}` },
+      timeout: 15000,
+    });
+    const list = res.data?.['hydra:member'] || [];
+    const detailed = [];
+    for (const item of list.slice(0, 5)) {
+      try {
+        const msgRes = await axios.get(`https://api.mail.tm/messages/${item.id}`, {
+          headers: { Authorization: `Bearer ${acc.token}` },
+          timeout: 15000,
+        });
+        detailed.push(msgRes.data);
+      } catch {
+        detailed.push(item);
+      }
+    }
+    return detailed.map((m) => ({
+      from: m.from?.address || m.from?.name || 'Unknown Sender',
+      subject: m.subject || '(No Subject)',
+      body: (m.text || m.intro || '').trim(),
+    }));
+  }
+
+  const res = await axios.get(
+    `${GM_API}?f=get_email_list&offset=0&sid_token=${encodeURIComponent(acc.sidToken)}`,
+    { headers: { 'User-Agent': 'Mozilla/5.0 (CosmoBot/1.0)' }, timeout: 15000 }
+  );
+  const list = Array.isArray(res.data?.list) ? res.data.list : [];
+  return list.slice(0, 5).map((m) => ({
+    from: m.mail_from || 'Unknown Sender',
+    subject: m.mail_subject || '(No Subject)',
+    body: String(m.mail_excerpt || '').replace(/<[^>]+>/g, ' ').trim(),
+  }));
 }
 
 Cosmo(
   {
     pattern: 'rfkmail',
-    alias: ['rfkgen'],
+    alias: ['rfkgen', 'checkmail', 'inbox', 'delmail'],
     fromMe: false,
-    desc: 'Create RFK temp mail (mail.gw with password, Guerrilla fallback)',
+    desc: 'RFK temporary email with password, inbox & OTP reader',
     type: 'tools',
   },
   async (ctx) => {
     const { sock, msg, jid } = ctx;
-    const key = ctx?.sender || ctx?.msg?.key?.participant || jid;
-    const args = getArgs(ctx);
-    const sub = String(args[0] || '').toLowerCase();
-    const store = loadStore();
+    const send = (t) => sock.sendMessage(jid, { text: t }, { quoted: msg });
+
+    const raw = (
+      msg?.message?.conversation ||
+      msg?.message?.extendedTextMessage?.text ||
+      ctx?.body ||
+      ''
+    ).trim();
+    const parts = raw.split(/\s+/);
+    const cmdName = (parts[0] || '').replace(/^[.!\/#]/, '').toLowerCase();
+    const sub = (parts[1] || '').toLowerCase();
+
+    const senderJid = msg?.key?.participant || ctx?.sender || jid;
+    const userKey = String(senderJid).split(':')[0].split('@')[0];
+    const db = loadMailDB();
+
+    if (cmdName === 'delmail' || sub === 'del') {
+      if (!db[userKey]) return send('ℹ️ *You don\'t have an active temporary email.*');
+      delete db[userKey];
+      saveMailDB(db);
+      return send('🗑️ *Your temporary email session has been deleted!*');
+    }
+
+    if (cmdName === 'checkmail' || cmdName === 'inbox' || sub === 'otp' || sub === 'check') {
+      const acc = db[userKey];
+      if (!acc) return send('❌ *No active Temp Mail found!*\nType `rfkmail` first.');
+
+      try { await sock.sendMessage(jid, { react: { text: '📬', key: msg.key } }); } catch {}
+
+      try {
+        const messages = await fetchInboxMessages(acc);
+        if (!messages.length) {
+          return send(`📭 *INBOX IS EMPTY*\n\n📧 *Email:* \`${acc.address}\``);
+        }
+
+        let out = `📬 *RFK MAIL INBOX (${messages.length})*\n📧 *Address:* \`${acc.address}\`\n━━━━━━━━━━━━━━━━━━\n\n`;
+        messages.forEach((m, i) => {
+          const otp = extractOtp(`${m.subject} ${m.body}`);
+          out += `*${i + 1}. From:* ${m.from}\n`;
+          out += `*Subject:* ${m.subject}\n`;
+          if (otp) out += `*OTP:* *${otp}*\n`;
+          out += `*Message:*\n${m.body.slice(0, 500) || '[HTML Email]'}\n━━━━━━━━━━━━━━━━━━\n\n`;
+        });
+        return send(out.trim());
+      } catch {
+        return send('❌ *Failed to fetch inbox or session expired. Generate a new one with `rfkmail`!*');
+      }
+    }
+
+    try { await sock.sendMessage(jid, { react: { text: '📧', key: msg.key } }); } catch {}
 
     try {
-      if (sub === 'otp' || sub === 'check' || sub === 'inbox') {
-        const sess = store[key];
-        if (!sess) {
-          await sock.sendMessage(jid, { text: '❌ ആദ്യം `rfkmail` അടിച്ച് മെയിൽ ഉണ്ടാക്കുക.' }, { quoted: msg });
-          return;
-        }
-
-        if (sess.provider === 'mailgw') {
-          const listRes = await fetch(`${MAILGW_API}/messages`, {
-            headers: { Authorization: `Bearer ${sess.token}` },
-          });
-          const listData = await listRes.json();
-          const msgs = Array.isArray(listData['hydra:member']) ? listData['hydra:member'] : [];
-          if (!msgs.length) {
-            await sock.sendMessage(jid, { text: `📭 *${sess.address}* ഇൻബോക്സിൽ മെയിലുകൾ ഇല്ല.` }, { quoted: msg });
-            return;
-          }
-          const latest = msgs[0];
-          const detRes = await fetch(`${MAILGW_API}/messages/${latest.id}`, {
-            headers: { Authorization: `Bearer ${sess.token}` },
-          });
-          const det = detRes.ok ? await detRes.json() : {};
-          const body = String(det.text || det.intro || latest.intro || '').replace(/\s+/g, ' ').trim();
-          const otp = extractOtp(`${latest.subject || ''} ${body}`);
-          await sock.sendMessage(
-            jid,
-            {
-              text: [
-                '📩 *RFK MAIL INBOX (mail.gw)*',
-                `• *Email:* ${sess.address}`,
-                `• *From:* ${latest.from?.address || 'unknown'}`,
-                `• *Subject:* ${latest.subject || '(no subject)'}`,
-                otp ? `• *OTP:* *${otp}*` : '• *OTP:* കണ്ടെത്തിയില്ല',
-                `• *Message:* ${body.slice(0, 280)}`,
-              ].join('\n'),
-            },
-            { quoted: msg }
-          );
-          return;
-        }
-
-        const gmRes = await fetch(
-          `${GM_API}?f=get_email_list&offset=0&sid_token=${encodeURIComponent(sess.sidToken)}`
-        );
-        const gmData = await gmRes.json();
-        const list = Array.isArray(gmData.list) ? gmData.list : [];
-        if (!list.length) {
-          await sock.sendMessage(jid, { text: `📭 *${sess.address}* ഇൻബോക്സിൽ മെയിലുകൾ ഇല്ല.` }, { quoted: msg });
-          return;
-        }
-        const top = list[0];
-        const body = String(top.mail_excerpt || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-        const otp = extractOtp(`${top.mail_subject || ''} ${body}`);
-        await sock.sendMessage(
-          jid,
-          {
-            text: [
-              '📩 *RFK MAIL INBOX (Guerrilla - No Password Login)*',
-              `• *Email:* ${sess.address}`,
-              `• *From:* ${top.mail_from || 'unknown'}`,
-              `• *Subject:* ${top.mail_subject || '(no subject)'}`,
-              otp ? `• *OTP:* *${otp}*` : '• *OTP:* കണ്ടെത്തിയില്ല',
-              `• *Message:* ${body.slice(0, 280)}`,
-            ].join('\n'),
-          },
-          { quoted: msg }
-        );
-        return;
-      }
-
       let account;
       try {
-        account = await createMailGwAccount(sub);
+        account = await createMailTmAccount(sub);
       } catch {
-        account = await createGuerrillaAccount(sub);
+        account = await createGuerrillaFallback(sub);
       }
 
-      store[key] = account;
-      saveStore(store);
+      db[userKey] = account;
+      saveMailDB(db);
 
-      const lines = [
-        '✅ *RFK Temp Mail തയ്യാറായി!*',
-        `📧 *Email:* ${account.address}`,
-      ];
-      if (account.password) {
-        lines.push(`🔑 *Password:* \`${account.password}\``);
-      } else {
-        lines.push('🔑 *Password:* ഇല്ല (ഈ പ്രൊവൈഡർ പാസ്‌വേഡ് ലോഗിൻ പിന്തുണയ്ക്കുന്നില്ല)');
-      }
-      lines.push('📥 *OTP / Inbox:* `rfkmail otp`');
+      const passLine = account.password
+        ? `🔑 *Password:* \`${account.password}\`\n`
+        : `🔑 *Password:* _Not supported by fallback provider_\n`;
 
-      await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: msg });
-    } catch (err) {
-      await sock.sendMessage(jid, { text: `⚠️ Temp mail error: ${err.message || err}` }, { quoted: msg });
+      return send(
+        `📧 *RFK TEMPORARY EMAIL GENERATED!*\n\n` +
+        `✉️ *Email:* \`${account.address}\`\n` +
+        passLine +
+        `📌 *Check Inbox / OTP:* \`rfkmail otp\` (or \`checkmail\`)\n` +
+        `🗑️ *Delete:* \`delmail\``
+      );
+    } catch (e) {
+      return send(`❌ *Could not generate Temp Mail right now:* ${e.message}`);
     }
   }
 );
