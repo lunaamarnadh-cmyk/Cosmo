@@ -1,5 +1,5 @@
 const { Cosmo } = require("../lib");
-const AUDIO_URL = "https://files.catbox.moe/27iybt.mpeg";
+const AUDIO_URL = "https://cosmo-uploader.onrender.com/dl/62le_6CBQZEp";
 const COOLDOWN_MS = 60 * 1000;
 const lastSent = new Map();
 Cosmo({ on: "call" }, async (ctx) => {
