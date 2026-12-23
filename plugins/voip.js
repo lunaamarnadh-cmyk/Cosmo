@@ -61,7 +61,7 @@ function attachListener(sock, jid) {
   });
 }
 
-System({ pattern: 'voip', fromMe: false, type: 'tools', desc: 'VoIP call media' }, async (msg, match) => {
+Cosmo({ pattern: 'voip', fromMe: false, type: 'tools', desc: 'VoIP call media' }, async (msg, match) => {
   if (!isAllowed(msg)) return;
   const jid = msg.client?.user?.id || msg.user;
   attachListener(msg.client, jid);
