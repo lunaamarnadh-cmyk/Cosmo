@@ -20,12 +20,38 @@ function runYtDlp(args, timeoutMs = 60000) {
   });
 }
 
+async function fetchViaApis(cleanUrl) {
+  const endpoints = [
+    "https://api.ryzendesu.vip/api/downloader/igdl?url=" + encodeURIComponent(cleanUrl),
+    "https://api.siputzx.my.id/api/d/igdl?url=" + encodeURIComponent(cleanUrl),
+    "https://delirius-apiofc.vercel.app/download/instagram?url=" + encodeURIComponent(cleanUrl)
+  ];
+
+  for (const ep of endpoints) {
+    try {
+      const res = await fetch(ep, { signal: AbortSignal.timeout(20000) });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const raw = JSON.stringify(data);
+      const matches = [...raw.matchAll(/https?:\/\/[^"\s\\]+\.mp4[^"\s\\]*/gi)].map((x) =>
+        x[0].replace(/\\u0026/g, "&")
+      );
+      if (matches.length) return matches[0];
+
+      const list = data?.data || data?.result || data?.url || [];
+      if (Array.isArray(list) && list[0]?.url) return list[0].url;
+      if (typeof data?.url === "string") return data.url;
+    } catch {}
+  }
+  return null;
+}
+
 const igCmd = {
   pattern: "ig",
   alias: ["igdl", "reel", "insta"],
   fromMe: true,
   type: "downloader",
-  desc: () => "Download Instagram reel/video via yt-dlp",
+  desc: () => "Download Instagram reel/video with API + yt-dlp fallback",
   async execute(ctx) {
     const sock = ctx.sock || ctx.conn;
     const msg = ctx.msg || ctx;
@@ -49,32 +75,32 @@ const igCmd = {
     const outTemplate = path.join("/tmp", "ig_" + id + ".%(ext)s");
 
     try {
-      await runYtDlp(["--no-warnings", "-f", "mp4/best", "-o", outTemplate, cleanUrl]);
-      const files = fs.readdirSync("/tmp").filter((f) => f.startsWith("ig_" + id + "."));
-      if (!files.length) throw new Error("No downloaded file found");
+      let downloaded = false;
+      try {
+        await runYtDlp(["--no-warnings", "-f", "mp4/best", "-o", outTemplate, cleanUrl]);
+        const files = fs.readdirSync("/tmp").filter((f) => f.startsWith("ig_" + id + "."));
+        if (files.length) {
+          const filePath = path.join("/tmp", files[0]);
+          const buf = fs.readFileSync(filePath);
+          await sock.sendMessage(jid, { video: buf, mimetype: "video/mp4", caption: "_*Downloaded via RFK IG*_" }, { quoted: msg });
+          for (const f of files) { try { fs.unlinkSync(path.join("/tmp", f)); } catch {} }
+          downloaded = true;
+        }
+      } catch {}
 
-      const filePath = path.join("/tmp", files[0]);
-      const buf = fs.readFileSync(filePath);
-      const isAudio = /\.(mp3|m4a|opus|ogg)$/i.test(files[0]);
-
-      await sock.sendMessage(
-        jid,
-        isAudio
-          ? { audio: buf, mimetype: "audio/mpeg", caption: "_*Downloaded via RFK IG*_" }
-          : { video: buf, mimetype: "video/mp4", caption: "_*Downloaded via RFK IG*_" },
-        { quoted: msg }
-      );
-
-      for (const f of files) {
-        try { fs.unlinkSync(path.join("/tmp", f)); } catch {}
+      if (!downloaded) {
+        const mediaUrl = await fetchViaApis(cleanUrl);
+        if (!mediaUrl) throw new Error("All fallback APIs failed and yt-dlp is not installed on Render");
+        await sock.sendMessage(jid, { video: { url: mediaUrl }, mimetype: "video/mp4", caption: "_*Downloaded via RFK IG*_" }, { quoted: msg });
       }
+
       if (waitMsg?.key) {
         try { await sock.sendMessage(jid, { delete: waitMsg.key }); } catch {}
       }
     } catch (err) {
       const detail = String(err.message || err).slice(0, 220);
       await sock.sendMessage(jid, {
-        text: "❌ *IG FAILED*\n\n" + detail + "\n\nRender-ൽ `yt-dlp` ഇൻസ്റ്റാൾ ചെയ്തിട്ടുണ്ടോ എന്ന് പരിശോധിക്കുക.",
+        text: "❌ *IG FAILED*\n\n" + detail,
         edit: waitMsg.key
       });
     }
