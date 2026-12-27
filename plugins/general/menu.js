@@ -116,40 +116,19 @@ module.exports = {
             image: { url: DEFAULT_MENU_IMAGE },
             caption: menuStr
         }, { quoted: msg 
-// RFK_MENU_AUDIO_HOOK
-try {
-  const audioUrl = global.rfkMenuAudio || 'https://files.catbox.moe/27iybt.mpeg';
-  if (typeof sock !== 'undefined' && typeof from !== 'undefined') {
-    await sock.sendMessage(
-      from,
-      { audio: { url: audioUrl }, mimetype: 'audio/mpeg', ptt: true },
-      { quoted: typeof msg !== 'undefined' ? msg : undefined }
-    );
-  }
-} catch (_) {}
 
 });
-
-      // RFK_MENU_AUDIO_ADDED
-      try {
-        await sock.sendMessage(
-          from,
-          {
-            audio: { url: "https://files.catbox.moe/27iybt.mpeg" },
-            mimetype: "audio/mpeg",
-            ptt: true
-          },
-          { quoted: msg }
-        );
-    // RFK_MENU_AUDIO_27IYBT
+    // RFK_MENU_AUDIO_FINAL
     try {
-      const menuAudioUrl = global.rfkMenuAudio || 'https://files.catbox.moe/27iybt.mpeg';
+      const audioUrl = global.rfkMenuAudio || 'https://files.catbox.moe/27iybt.mpeg';
       await sock.sendMessage(
         from,
-        { audio: { url: menuAudioUrl }, mimetype: 'audio/mpeg', ptt: true },
+        { audio: { url: audioUrl }, mimetype: 'audio/mpeg', ptt: true },
         { quoted: msg }
       );
     } catch (_) {}
+
+
 
       } catch (_) {}
     }
