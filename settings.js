@@ -6,7 +6,7 @@ const defaultSettings = {
     botName: process.env.BOT_NAME || 'RFK BOT ☭',
     prefix: ['.'],
     ownerName: 'RFK MODS',
-    menuImage: 'https://files.catbox.moe/wvupj3.png',
+    menuImage: 'https://files.catbox.moe/7r88o3.jpg',
     antiLink: false,
     antiSpam: false
 };

@@ -1,6 +1,6 @@
 const os = require('os');
 
-const DEFAULT_MENU_IMAGE = 'https://files.catbox.moe/6vit0z.png';
+const DEFAULT_MENU_IMAGE = 'https://files.catbox.moe/7r88o3.jpg';
 const DEFAULT_BOT_NAME = 'RFK BOT ☭';
 const DEFAULT_OWNER_NAME = 'RFK MODS';
 
