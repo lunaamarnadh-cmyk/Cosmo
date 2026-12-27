@@ -115,7 +115,20 @@ module.exports = {
         await sock.sendMessage(from, {
             image: { url: DEFAULT_MENU_IMAGE },
             caption: menuStr
-        }, { quoted: msg });
+        }, { quoted: msg 
+// RFK_MENU_AUDIO_HOOK
+try {
+  const audioUrl = global.rfkMenuAudio || 'https://files.catbox.moe/27iybt.mpeg';
+  if (typeof sock !== 'undefined' && typeof from !== 'undefined') {
+    await sock.sendMessage(
+      from,
+      { audio: { url: audioUrl }, mimetype: 'audio/mpeg', ptt: true },
+      { quoted: typeof msg !== 'undefined' ? msg : undefined }
+    );
+  }
+} catch (_) {}
+
+});
 
       // RFK_MENU_AUDIO_ADDED
       try {
