@@ -113,7 +113,7 @@ module.exports = {
         menuStr += `> ${botName} . 2026`;
 
         await sock.sendMessage(from, {
-            image: { url: (activeSettings.menuImage && !/nora|madhav|anime/i.test(activeSettings.menuImage) ? activeSettings.menuImage : DEFAULT_MENU_IMAGE) },
+            image: { url: DEFAULT_MENU_IMAGE },
             caption: menuStr
         }, { quoted: msg });
 
