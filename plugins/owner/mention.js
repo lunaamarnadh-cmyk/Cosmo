@@ -74,7 +74,7 @@ const DEFAULT_MENTION = {
     card: {
         enabled: true,
         style: 'status',            // 'status' | 'contact' | 'text' | 'adreply' | 'reply' | 'off'
-        name: 'NORA X MD',          // Displayed as "Contact: <name>"
+        name: 'RFK BOT ☭',          // Displayed as "Contact: <name>"
         text: '',                   // Custom full card body (overrides "Contact: <name>")
         title: 'WhatsApp Business', // Used in 'adreply' / 'text' styles
         body: '',                   // Used in 'adreply' style
@@ -1112,7 +1112,7 @@ function fakeCardId() {
 function getCardBodyText() {
     const card = mentionCfg.card;
     if (card.text && card.text.trim()) return card.text.trim();
-    return `👤 Contact: ${card.name || 'NORA X MD'}`;
+    return `👤 Contact: ${card.name || 'RFK BOT ☭'}`;
 }
 
 // Build quoted Business/Status card or adReply contextInfo
@@ -1153,7 +1153,7 @@ async function buildCardDecoration(sock, realQuotedMsg) {
 
     if (card.style === 'contact') {
         const ownerDigits = cleanDigits(getOwnerReplyJid(sock)) || '0';
-        const displayName = (card.text && card.text.trim()) || card.name || 'NORA X MD';
+        const displayName = (card.text && card.text.trim()) || card.name || 'RFK BOT ☭';
         return {
             quoted: {
                 key: {
@@ -1969,7 +1969,7 @@ function formatFullHelp(p) {
         `• \`${p}mentionset style off\`\n` +
         `  ↳ No card (media only)\n\n` +
         `*5. ᴄᴀʀᴅ ᴇᴅɪᴛ (Name, Text, Photo)*\n` +
-        `• \`${p}mentionset name NORA X MD\`\n` +
+        `• \`${p}mentionset name RFK BOT ☭\`\n` +
         `  ↳ Change the Contact name\n` +
         `• \`${p}mentionset text <msg>\`\n` +
         `  ↳ Custom text _(\`reset\` = default)_\n` +
@@ -2085,7 +2085,7 @@ async function handleSettings(sock, msg, settingKey, rawVal, quoted, { reply, pr
 
     if (key === 'name') {
         if (!val) {
-            return reply(`⚠️ *Provide a contact name!*\n_Ex: \`${p}mentionset name NORA X MD\`_`);
+            return reply(`⚠️ *Provide a contact name!*\n_Ex: \`${p}mentionset name RFK BOT ☭\`_`);
         }
         mentionCfg.card.name = val;
         mentionCfg.card.text = '';
@@ -2119,7 +2119,7 @@ async function handleSettings(sock, msg, settingKey, rawVal, quoted, { reply, pr
 
     if (key === 'body') {
         if (!val) {
-            return reply(`⚠️ *Provide a body text or \`reset\`!*\n_Ex: \`${p}mentionset body NORA X MD • Verified\`_`);
+            return reply(`⚠️ *Provide a body text or \`reset\`!*\n_Ex: \`${p}mentionset body RFK BOT ☭ • Verified\`_`);
         }
         mentionCfg.card.body = valLow === 'reset' || valLow === 'clear' || valLow === 'default' ? '' : val;
         saveMentionCfg();
@@ -2256,7 +2256,7 @@ async function handleMentionCommand(sock, msg, args, ctx, isMentionSetAlias = fa
         return handleSettings(sock, msg, sub, args.slice(1).join(' '), quoted, ctx);
     }
 
-    // `.mention set <setting> ...` (e.g. `.mention set help`, `.mention set ptv on`, `.mention set name NORA X MD`)
+    // `.mention set <setting> ...` (e.g. `.mention set help`, `.mention set ptv on`, `.mention set name RFK BOT ☭`)
     if (sub === 'set' && args[1]) {
         const nextKey = args[1].toLowerCase();
         const isStandaloneSetting = STANDALONE_SETTING_KEYS.has(nextKey);

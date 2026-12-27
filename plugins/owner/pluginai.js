@@ -27,13 +27,13 @@ const API_TIMEOUT_MS = 35000;
 const FALLBACK_TIMEOUT_MS = 22000;
 const TEST_TIMEOUT_MS = 18000;
 
-// Compact, accurate NORA X MD architecture knowledge base
+// Compact, accurate RFK BOT ☭ architecture knowledge base
 const NORA_FULL_SPEC = [
-    'You are the dedicated plugin developer AI for NORA X MD (Node.js CommonJS WhatsApp bot using @whiskeysockets/baileys, ~256 MiB RAM Linux container).',
-    'STRICT SCOPE: Answer ONLY questions about creating, editing, debugging, or explaining NORA X MD plugins and architecture. If asked unrelated casual chat, briefly reply to use `.chatbot`.',
+    'You are the dedicated plugin developer AI for RFK BOT ☭ (Node.js CommonJS WhatsApp bot using @whiskeysockets/baileys, ~256 MiB RAM Linux container).',
+    'STRICT SCOPE: Answer ONLY questions about creating, editing, debugging, or explaining RFK BOT ☭ plugins and architecture. If asked unrelated casual chat, briefly reply to use `.chatbot`.',
     'Never mention any other bot name or external creator name, even as an example. Never output HTML tags like <badge>.',
     '',
-    'NORA X MD ARCHITECTURE:',
+    'RFK BOT ☭ ARCHITECTURE:',
     '- index.js: Baileys socket init, MongoDB session restore, forwards messages.upsert to handlers.js.',
     '- handlers.js: Auto-loads plugins/ and subfolders. Exports global.noraCommands (Map) & global.noraConfig. Sets global.sudoUsers, global.bannedUsers, global.saveDB(). Hooks: execute(sock,msg,args,ctx), before(sock,msg,ctx) [non-cmd; ALWAYS_RUN_BEFORE: antimentiongrp, antistatus], watch(sock,msg,ctx) [all msgs incl. REVOKE/MESSAGE_EDIT].',
     '- ctx in execute: { reply, prefix, activeSettings, commands, from, sender, senderNumber, isOwner, isDirectOwner, isSudo, isGroup, config, footerText }.',
@@ -55,13 +55,13 @@ const NORA_FULL_SPEC = [
 ].join('\n');
 
 const NORA_COMPACT_SPEC = [
-    'NORA X MD plugin dev AI (plugin questions only; zero other bot/creator names; no <badge> tags).',
+    'RFK BOT ☭ plugin dev AI (plugin questions only; zero other bot/creator names; no <badge> tags).',
     'Default format: const { Nora, mode } = require("../lib/nora");',
     'Nora({ pattern: "cmd", fromMe: mode, desc: "...", type: "utility" }, async (m, match) => { /* m.reply, sent.edit, sent.delete, m.react, m.reply_message?.text, m.args, m.match, m.from, m.senderNumber, m.isGroup, m.isOwner, m.sock */ });',
     'Use exact casing: Nora, fromMe, m.senderNumber, m.isGroup, m.isOwner, lib/nora. Install with `>code`, run with `.cmd` (never `>cmd`). Zero extra npm deps.'
 ].join('\n');
 
-const NORA_TINY_SPEC = 'Reply with a short NORA X MD JS plugin using: const { Nora, mode } = require("../lib/nora"); Nora({ pattern: "cmd", fromMe: mode, desc: "...", type: "utility" }, async (m, match) => { await m.reply("..."); }); Keep exact casing (Nora, fromMe, lib/nora). Run with .cmdname.';
+const NORA_TINY_SPEC = 'Reply with a short RFK BOT ☭ JS plugin using: const { Nora, mode } = require("../lib/nora"); Nora({ pattern: "cmd", fromMe: mode, desc: "...", type: "utility" }, async (m, match) => { await m.reply("..."); }); Keep exact casing (Nora, fromMe, lib/nora). Run with .cmdname.';
 
 const DEFAULT_STORE = {
     enabled: true,
@@ -651,7 +651,7 @@ function formatStatusCard(p, userCount) {
         `┃ *ʏᴏᴜʀ ʜɪꜱᴛᴏʀʏ:* ${userCount}/${store.maxMessages} msgs\n` +
         `╰━━━━━━━━━━━━━━━━━━━━━━╯\n\n` +
         `*◈ ᴜꜱᴀɢᴇ:*\n` +
-        `• \`${p}pluginai <idea>\` — Generate a NORA X MD plugin\n` +
+        `• \`${p}pluginai <idea>\` — Generate a RFK BOT ☭ plugin\n` +
         `• Swipe-reply to edit / add aliases / fix bugs\n` +
         `• \`${p}pluginai models\` — List all 7 GPT4 versions + Gemini\n` +
         `• \`${p}pluginai test\` — Check which API/model works live\n` +
