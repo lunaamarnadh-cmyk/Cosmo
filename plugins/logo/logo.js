@@ -87,7 +87,7 @@ const logoCommands = LOGO_TYPES.map((type) => ({
     async execute(sock, msg, args, { reply, prefix, footerText }) {
         const text = getText(msg, args);
         if (!text) {
-            return reply(`⚠️ *ᴘʀᴏᴠɪᴅᴇ ᴛᴇxᴛ ꜰᴏʀ ʟᴏɢᴏ!*\n_ᴇx: ${prefix || '.'}${type} madhav_`);
+            return reply(`⚠️ *ᴘʀᴏᴠɪᴅᴇ ᴛᴇxᴛ ꜰᴏʀ ʟᴏɢᴏ!*\n_ᴇx: ${prefix || '.'}${type} RFK MODS_`);
         }
         await generateAndSendLogo(sock, msg, type, text, footerText);
     }
@@ -104,7 +104,7 @@ module.exports = [
 
             if (LOGO_TYPES.includes(first)) {
                 const text = getText(msg, args.slice(1));
-                if (!text) return reply(`⚠️ *ᴘʀᴏᴠɪᴅᴇ ᴛᴇxᴛ!*\n_ᴇx: ${p}logo ${first} madhav_`);
+                if (!text) return reply(`⚠️ *ᴘʀᴏᴠɪᴅᴇ ᴛᴇxᴛ!*\n_ᴇx: ${p}logo ${first} RFK MODS_`);
                 return generateAndSendLogo(sock, msg, first, text, footerText);
             }
 
@@ -113,7 +113,7 @@ module.exports = [
                 `╭━━〔 *🎨 ɴᴏʀᴀ ʟᴏɢᴏ ᴍᴀᴋᴇʀ (28)* 〕━━╮\n` +
                 `${list}\n` +
                 `╰━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n` +
-                `_ᴇx: ${p}luxurygold madhav_`
+                `_ᴇx: ${p}luxurygold RFK MODS_`
             );
         }
     },

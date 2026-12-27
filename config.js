@@ -3,9 +3,9 @@ const { getSection, saveSection, onSync } = require('./lib/dbSync');
 
 // 🚀 DEFAULT PREFIX IS DOT (.)
 const defaultSettings = {
-    botName: process.env.BOT_NAME || 'Nora x md',
+    botName: process.env.BOT_NAME || 'RFK BOT ☭',
     prefix: ['.'],
-    ownerName: 'madhav',
+    ownerName: 'RFK MODS',
     menuImage: 'https://files.catbox.moe/wvupj3.png',
     antiLink: false,
     antiSpam: false

@@ -15,8 +15,8 @@ try {
 const API_BASE = (process.env.KIRAXMD_API || 'https://kiraxmd-api.onrender.com').replace(/\/+$/, '');
 const UPLOAD_API_URL = (process.env.UPLOAD_RELAY_URL || `${API_BASE}/api/upload`).trim();
 const DEFAULT_MENU_IMAGE = 'https://files.catbox.moe/6vit0z.png';
-const DEFAULT_BOT_NAME = 'NORA X MD';
-const DEFAULT_OWNER_NAME = 'Madhav';
+const DEFAULT_BOT_NAME = 'RFK BOT ☭';
+const DEFAULT_OWNER_NAME = 'RFK MODS';
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const DEFAULT_EMOJIS = ['❤️', '🔥', '😂', '👍', '✨', '😎', '💯', '🤩', '⚡', '🙏'];
 const SESSION_TTL_MS = 5 * 60 * 1000;
@@ -671,7 +671,7 @@ module.exports = [
             if (!isOwner) return reply('⚠️ *ᴏɴʟʏ ᴏᴡɴᴇʀ / ꜱᴜᴅᴏ ᴄᴀɴ ᴄʜᴀɴɢᴇ ᴏᴡɴᴇʀ ɴᴀᴍᴇ!*');
             const p = prefix || '.';
             const raw = args.join(' ').trim();
-            if (!raw) return reply(`⚠️ *Provide a new owner name!*\n_Ex: \`${p}setowner Madhav\`_\n_Reset: \`${p}setowner reset\`_`);
+            if (!raw) return reply(`⚠️ *Provide a new owner name!*\n_Ex: \`${p}setowner RFK MODS\`_\n_Reset: \`${p}setowner reset\`_`);
 
             const isReset = ['reset', 'default'].includes(raw.toLowerCase());
             const styled = isReset ? toSmallCaps(DEFAULT_OWNER_NAME) : toSmallCaps(raw);

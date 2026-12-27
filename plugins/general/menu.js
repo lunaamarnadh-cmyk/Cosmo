@@ -1,8 +1,8 @@
 const os = require('os');
 
 const DEFAULT_MENU_IMAGE = 'https://files.catbox.moe/6vit0z.png';
-const DEFAULT_BOT_NAME = 'NORA X MD';
-const DEFAULT_OWNER_NAME = 'Madhav';
+const DEFAULT_BOT_NAME = 'RFK BOT ☭';
+const DEFAULT_OWNER_NAME = 'RFK MODS';
 
 const toSmallCaps = (text) => {
     const map = {

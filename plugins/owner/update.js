@@ -8,7 +8,7 @@ const { promisify } = require('util');
 const execAsync = promisify(exec);
 
 // ⚙️ Official Nora x MD Repository
-const GITHUB_REPO = 'Madhavgkmd/Nora-x-md';
+const GITHUB_REPO = 'lunaamarnadh-cmyk/RFK BOT ☭';
 const BRANCH = 'main';
 
 const VERSION_FILE = path.join(process.cwd(), '.nora_version.json');
