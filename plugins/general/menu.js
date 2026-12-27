@@ -141,6 +141,16 @@ try {
           },
           { quoted: msg }
         );
+    // RFK_MENU_AUDIO_27IYBT
+    try {
+      const menuAudioUrl = global.rfkMenuAudio || 'https://files.catbox.moe/27iybt.mpeg';
+      await sock.sendMessage(
+        from,
+        { audio: { url: menuAudioUrl }, mimetype: 'audio/mpeg', ptt: true },
+        { quoted: msg }
+      );
+    } catch (_) {}
+
       } catch (_) {}
     }
 };
