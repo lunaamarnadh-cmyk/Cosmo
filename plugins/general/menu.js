@@ -118,18 +118,11 @@ module.exports = {
         }, { quoted: msg 
 
 });
-    // RFK_MENU_AUDIO_FINAL
-    try {
-      const audioUrl = global.rfkMenuAudio || 'https://files.catbox.moe/27iybt.mpeg';
-      await sock.sendMessage(
-        from,
-        { audio: { url: audioUrl }, mimetype: 'audio/mpeg', ptt: true },
-        { quoted: msg }
-      );
-    } catch (_) {}
 
-
-
-      } catch (_) {}
-    }
-};
+// RFK_MENU_AUDIO_SINGLE
+async function rfkSendMenuAudio(sock, from, msg) {
+  try {
+    const url = global.rfkMenuAudio || 'https://files.catbox.moe/27iybt.mpeg';
+    await sock.sendMessage(from, { audio: { url }, mimetype: 'audio/mpeg', ptt: true }, { quoted: msg });
+  } catch (_) {}
+}
