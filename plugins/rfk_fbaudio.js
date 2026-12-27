@@ -20,6 +20,22 @@ function runCmd(bin, args, timeoutMs = 120000) {
   });
 }
 
+function findYtDlpBin() {
+  const candidates = [
+    'yt-dlp',
+    '/usr/local/bin/yt-dlp',
+    '/usr/bin/yt-dlp',
+    '/root/.local/bin/yt-dlp',
+  ];
+  for (const bin of candidates) {
+    if (bin === 'yt-dlp') return bin;
+    try {
+      if (fs.existsSync(bin)) return bin;
+    } catch (_) {}
+  }
+  return null;
+}
+
 async function resolveFacebookUrl(rawUrl) {
   try {
     if (typeof fetch === 'function') {
@@ -31,6 +47,39 @@ async function resolveFacebookUrl(rawUrl) {
     }
   } catch (_) {}
   return rawUrl;
+}
+
+async function downloadViaFallbackApis(url, videoOut) {
+  const endpoints = [
+    `https://api.ryzendesu.vip/api/downloader/fbdl?url=${encodeURIComponent(url)}`,
+    `https://api.siputzx.my.id/api/d/fbdl?url=${encodeURIComponent(url)}`,
+    `https://api.agatz.xyz/api/facebook?url=${encodeURIComponent(url)}`,
+  ];
+
+  for (const apiUrl of endpoints) {
+    try {
+      const res = await fetch(apiUrl, { signal: AbortSignal.timeout(20000) });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const mediaUrl =
+        data?.data?.hd ||
+        data?.data?.sd ||
+        data?.url ||
+        data?.result?.hd ||
+        data?.result?.sd ||
+        (Array.isArray(data?.data) ? data.data[0]?.url : '');
+      if (!mediaUrl) continue;
+
+      const dl = await fetch(mediaUrl, { signal: AbortSignal.timeout(45000) });
+      if (!dl.ok) continue;
+      const buf = Buffer.from(await dl.arrayBuffer());
+      if (buf.length > 1024) {
+        fs.writeFileSync(videoOut, buf);
+        return true;
+      }
+    } catch (_) {}
+  }
+  return false;
 }
 
 function extractUrlFromMessage(ctx, msg) {
@@ -58,7 +107,7 @@ async function handleFbAudio(ctx) {
 
   const rawUrl = extractUrlFromMessage(ctx, msg);
   if (!rawUrl) {
-    return reply('⚠️ *Usage:* `.fbaudio <facebook-reel-or-video-url>` (അല്ലെങ്കിൽ ലിങ്കിന് reply ചെയ്ത് `.fbaudio`)');
+    return reply('⚠️ *Usage:* `.fbaudio <facebook-reel-or-video-url>`');
   }
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rfk-fbaudio-'));
@@ -69,19 +118,27 @@ async function handleFbAudio(ctx) {
     await reply('⏳ Facebook ലിങ്ക് പരിശോധിച്ച് ഓഡിയോയാക്കുന്നു...');
     const finalUrl = await resolveFacebookUrl(rawUrl);
 
-    // Try yt-dlp first (handles share/r reels better than stale third-party JSON APIs)
-    await runCmd('yt-dlp', [
-      '--no-warnings',
-      '--no-playlist',
-      '-f', 'mp4/best',
-      '-o', videoOut,
-      finalUrl,
-    ]);
+    let downloaded = false;
+    const ytBin = findYtDlpBin();
+    if (ytBin) {
+      try {
+        await runCmd(ytBin, [
+          '--no-warnings',
+          '--no-playlist',
+          '-f', 'mp4/best',
+          '-o', videoOut,
+          finalUrl,
+        ]);
+        if (fs.existsSync(videoOut)) downloaded = true;
+      } catch (_) {}
+    }
 
-    if (!fs.existsSync(videoOut)) {
-      const files = fs.readdirSync(tmpDir).filter((f) => f.startsWith('video'));
-      if (!files.length) throw new Error('Facebook വീഡിയോ ഡൗൺലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Private/login-walled reel ആകാം).');
-      fs.renameSync(path.join(tmpDir, files[0]), videoOut);
+    if (!downloaded) {
+      downloaded = await downloadViaFallbackApis(finalUrl, videoOut);
+    }
+
+    if (!downloaded || !fs.existsSync(videoOut)) {
+      throw new Error('yt-dlp ലഭ്യമല്ല, API fallback-ഉം വീഡിയോ എടുത്തില്ല.');
     }
 
     await runCmd('ffmpeg', [
@@ -105,7 +162,7 @@ async function handleFbAudio(ctx) {
     );
   } catch (err) {
     const detail = (err?.stderr || err?.message || 'Unknown error').toString().slice(0, 300);
-    await reply(`❌ *FB AUDIO FAILED*\n\n\`${detail}\`\n\n💡 Render/Termux-ൽ \`yt-dlp\`-ഉം \`ffmpeg\`-ഉം ഇൻസ്റ്റാൾ ചെയ്തിട്ടുണ്ടോ എന്ന് പരിശോധിക്കുക.`);
+    await reply(`❌ *FB AUDIO FAILED*\n\n\`${detail}\``);
   } finally {
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
