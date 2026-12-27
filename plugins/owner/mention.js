@@ -1,3 +1,6 @@
+/* RFK_DISABLE_BASE_MENTION */
+module.exports = {};
+return;
 const axios = require('axios');
 const https = require('https');
 const fs = require('fs-extra');
