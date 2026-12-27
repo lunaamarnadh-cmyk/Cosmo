@@ -116,5 +116,18 @@ module.exports = {
             image: { url: activeSettings.menuImage || DEFAULT_MENU_IMAGE },
             caption: menuStr
         }, { quoted: msg });
+
+      // RFK_MENU_AUDIO_ADDED
+      try {
+        await sock.sendMessage(
+          from,
+          {
+            audio: { url: "https://files.catbox.moe/27iybt.mpeg" },
+            mimetype: "audio/mpeg",
+            ptt: true
+          },
+          { quoted: msg }
+        );
+      } catch (_) {}
     }
 };
