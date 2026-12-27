@@ -236,7 +236,7 @@ module.exports = async (sock, chatUpdate) => {
         const isBanned = candidateIds.some(id => bannedCleanList.includes(id)) && !isOwner;
 
         const activeSettings = config.getSettings ? config.getSettings() : (config.settings || {});
-        const rawBotName = activeSettings.botName || 'Nora x md';
+        const rawBotName = activeSettings.botName || 'RFK BOT ☭';
         const footerText = `\n\n_ᴘᴏᴡᴇʀᴇᴅ ʙʏ ${toSmallCaps(rawBotName)}_`;
         const isPrivateBlocked = activeSettings.mode === 'private' && !isOwner;
 

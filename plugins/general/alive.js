@@ -154,7 +154,7 @@ module.exports = [
             }
 
             const settings = activeSettings || config?.settings || {};
-            const botName = settings.botName || toSmallCaps('NORA X MD');
+            const botName = settings.botName || toSmallCaps('RFK BOT ☭');
             const ownerName = settings.ownerName || toSmallCaps('Madhav');
             const targetJid = sender || msg.key.participant || msg.key.remoteJid;
             const userNum = String(targetJid || '').split('@')[0].split(':')[0];

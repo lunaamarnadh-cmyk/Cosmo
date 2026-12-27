@@ -588,7 +588,7 @@ module.exports = {
                 `• \`${p}chatbot limit 24\` — History (${MIN_HISTORY_MESSAGES}-${MAX_HISTORY_MESSAGES})\n` +
                 `• \`${p}chatbot clearall\` — Clear all users' memory\n` +
                 `╰━━━━━━━━━━━━━━━━━━━━━━╯\n\n` +
-                `_Need NORA X MD plugins? Use \`${p}pluginai <idea>\`._`
+                `_Need RFK BOT ☭ plugins? Use \`${p}pluginai <idea>\`._`
             );
         }
 

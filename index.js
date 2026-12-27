@@ -61,7 +61,7 @@ process.on('unhandledRejection', (reason) => {
 const PORT = process.env.PORT || 3000;
 http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('NORA X MD is Running!\n');
+    res.end('RFK BOT ☭ is Running!\n');
 }).listen(PORT, '0.0.0.0');
 
 // Tip: move this URI to .env as MONGO_URI and rotate the password when possible
@@ -231,7 +231,7 @@ async function startBot() {
             reconnectAttempts = 0;
             isReconnecting = false;
 
-            const botName = config.settings?.botName || 'NORA X MD';
+            const botName = config.settings?.botName || 'RFK BOT ☭';
 
             console.log(`🚀 Welcome to ${botName}`);
             console.log(`✅ You successfully connected!`);
