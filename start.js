@@ -150,8 +150,8 @@ function processLine(rawLine, state, isErr) {
         if (!state.connectedShown) {
             state.connectedShown = true;
             process.stdout.write(
-                `\n  ${C.bold}${C.white}Welcome to Nora X MD${C.reset}\n` +
-                `  ${C.green}●${C.reset} ${C.bold}${C.p4}Nora X MD Connected${C.reset}\n\n`
+                `\n  ${C.bold}${C.white}Welcome to RFK BOT ☭${C.reset}\n` +
+                `  ${C.green}●${C.reset} ${C.bold}${C.p4}RFK BOT ☭ Connected${C.reset}\n\n`
             );
         }
         return;
@@ -228,13 +228,13 @@ function startBot() {
         activeChild = null;
 
         if (shuttingDown) {
-            process.stdout.write(`  ${C.gray}● Nora X MD stopped.${C.reset}\n`);
+            process.stdout.write(`  ${C.gray}● RFK BOT ☭ stopped.${C.reset}\n`);
             return;
         }
 
         // Exit code 42 = clean restart requested by .update nora / .restart
         if (code === 42) {
-            process.stdout.write(`\n  ${C.p4}↻ Restarting Nora X MD...${C.reset}\n`);
+            process.stdout.write(`\n  ${C.p4}↻ Restarting RFK BOT ☭...${C.reset}\n`);
             return setTimeout(startBot, 1000);
         }
 
@@ -245,7 +245,7 @@ function startBot() {
         }
 
         clearInterval(cleanupTimer);
-        process.stdout.write(`  ${C.gray}● Nora X MD stopped.${C.reset}\n`);
+        process.stdout.write(`  ${C.gray}● RFK BOT ☭ stopped.${C.reset}\n`);
     });
 }
 
