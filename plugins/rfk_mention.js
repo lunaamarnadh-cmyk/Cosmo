@@ -71,7 +71,7 @@ Cosmo(
     desc: "Manage RFK owner mention auto-reply (text + voice note)",
   },
   async (message, match) => {
-    if (!isAuthorized(message)) return;
+    if (!isAuthorized(message)) { console.log("RFK_MENTION_AUTH_BLOCKED", message?.sender, message?.key?.fromMe); return; }
 
     const cfg = loadMention();
     const raw = String(match || message.match || "").trim();
