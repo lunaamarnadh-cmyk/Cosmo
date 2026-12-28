@@ -14,7 +14,7 @@ try {
 
 const API_BASE = (process.env.KIRAXMD_API || 'https://kiraxmd-api.onrender.com').replace(/\/+$/, '');
 const UPLOAD_API_URL = (process.env.UPLOAD_RELAY_URL || `${API_BASE}/api/upload`).trim();
-const DEFAULT_MENU_IMAGE = 'https://files.catbox.moe/7r88o3.jpg';
+const DEFAULT_MENU_IMAGE = 'https://cosmo-uploader.onrender.com/dl/wDQGQTRFR4Fi';
 const DEFAULT_BOT_NAME = 'RFK BOT ☭';
 const DEFAULT_OWNER_NAME = 'RFK MODS';
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
