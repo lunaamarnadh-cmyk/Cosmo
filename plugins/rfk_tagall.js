@@ -83,7 +83,10 @@ async function handleTagAll(message, match) {
     lines.push(`• @${label}`);
   }
 
-  const customMsg = String(match || message.match || "").trim() || getQuotedText(message.msg || message).trim();
+  const customMsg =
+    String(match || message.match || "").trim() ||
+    getQuotedText(message.msg || message).trim();
+
   const header =
     `╭━━━〔 ☭ *RFK BOT • TAG ALL* ☭ 〕━━━╮\n` +
     `┃ 📌 *Group:* ${meta.subject || "Group"}\n` +
