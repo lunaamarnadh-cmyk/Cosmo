@@ -9,7 +9,6 @@ const __rfkLib = (() => {
   }
   throw new Error("RFK_LIB_NOT_FOUND");
 })();
-const {  Cosmo  } = __rfkLib;
 let config = null;
 try { config = require('../config'); } catch (_) {}
 

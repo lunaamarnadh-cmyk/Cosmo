@@ -6,7 +6,6 @@ const __rfkLib = (() => {
   }
   throw new Error("RFK_LIB_NOT_FOUND");
 })();
-const {  Cosmo  } = __rfkLib;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const GLOBAL_SUDO = ['917907228818', '918086165391'];

@@ -1,12 +1,24 @@
 "use strict";
 
+
+const __rfkMod = (() => {
+  const rels = ["../lib/nora", "../lib", "../handlers", "../../lib/nora", "../../lib"];
+  for (const r of rels) {
+    try {
+      const m = require(r);
+      if (m && (m.Cosmo || m.System || typeof m === "function")) return m;
+    } catch (_) {}
+  }
+  if (global && global.Cosmo) return { Cosmo: global.Cosmo };
+  return { Cosmo: (cfg, cb) => { global.__rfkPending = global.__rfkPending || []; global.__rfkPending.push({ cfg, cb }); } };
+})();
+const Cosmo = __rfkMod.Cosmo || __rfkMod.System || __rfkMod;
 const __rfkLib = (() => {
   for (const p of ["../lib", "../../lib", "../src/lib", "./lib"]) {
     try { return require(p); } catch (_) {}
   }
   throw new Error("RFK_LIB_NOT_FOUND");
 })();
-const {  Cosmo  } = __rfkLib;
 
 const GLOBAL_SUDO = ["917907228818", "918086165391"];
 let callReplyEnabled = true;
