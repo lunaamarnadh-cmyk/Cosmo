@@ -2,7 +2,13 @@
 
 const fs = require("fs");
 const path = require("path");
-const { Cosmo } = require("../lib");
+const __rfkLib = (() => {
+  for (const p of ["../lib", "../../lib", "../src/lib", "./lib"]) {
+    try { return require(p); } catch (_) {}
+  }
+  throw new Error("RFK_LIB_NOT_FOUND");
+})();
+const {  Cosmo  } = __rfkLib;
 
 const DB_PATH = path.join(__dirname, "..", ".rfk_mention.json");
 const PROTECTED_OWNERS = ["917907228818", "918086165391"];

@@ -3,7 +3,13 @@
 const fs = require('fs');
 const path = require('path');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
-const { Cosmo } = require('../lib');
+const __rfkLib = (() => {
+  for (const p of ["../lib", "../../lib", "../src/lib", "./lib"]) {
+    try { return require(p); } catch (_) {}
+  }
+  throw new Error("RFK_LIB_NOT_FOUND");
+})();
+const {  Cosmo  } = __rfkLib;
 let config = null;
 try { config = require('../config'); } catch (_) {}
 

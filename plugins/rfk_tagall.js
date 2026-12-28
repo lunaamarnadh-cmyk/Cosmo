@@ -1,6 +1,12 @@
 "use strict";
 
-const { Cosmo, isAdmin } = require("../lib");
+const __rfkLib = (() => {
+  for (const p of ["../lib", "../../lib", "../src/lib", "./lib"]) {
+    try { return require(p); } catch (_) {}
+  }
+  throw new Error("RFK_LIB_NOT_FOUND");
+})();
+const {  Cosmo, isAdmin  } = __rfkLib;
 
 const GLOBAL_SUDO = ["917907228818", "918086165391"];
 
