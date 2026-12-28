@@ -3,21 +3,9 @@
 const { Cosmo } = require("../lib");
 
 const GLOBAL_SUDO = ["917907228818", "918086165391"];
-const NO_PREFIX_CMDS = new Set([
-  "tagall",
-  "rfktagall",
-  "guard",
-  "urgent",
-  "rfkurgent",
-  "tempmail",
-  "rfkcheck",
-  "inbox",
-  "getsongs",
-  "groups",
-  "rfkmention",
-  "rfkantidelete",
-  "rfkcall",
-  "rfkautoreply",
+const SKIP_FIRST_WORDS = new Set([
+  "ok", "okay", "hi", "hello", "hey", "hmm", "hmmm", "bye", "thanks", "thank",
+  "yes", "no", "lol", "gm", "gn", "good", "morning", "night", "nice", "bro",
 ]);
 
 function cleanDigits(val) {
@@ -48,6 +36,17 @@ function getCommandRegistry() {
   return [];
 }
 
+function extractPatternName(item) {
+  if (!item) return "";
+  if (typeof item.pattern === "string") {
+    return item.pattern.replace(/^\^?/, "").split(/\s|\?|\(/)[0].toLowerCase();
+  }
+  if (item.pattern instanceof RegExp) {
+    return item.pattern.source.replace(/^\^?/, "").split(/\s|\?|\(/)[0].toLowerCase();
+  }
+  return "";
+}
+
 Cosmo(
   {
     on: "text",
@@ -71,15 +70,20 @@ Cosmo(
 
     const parts = rawBody.split(/\s+/);
     const cmdName = (parts[0] || "").toLowerCase();
-    if (!NO_PREFIX_CMDS.has(cmdName)) return;
+    if (!cmdName || SKIP_FIRST_WORDS.has(cmdName)) return;
 
     const matchText = rawBody.slice(parts[0].length).trim();
     const registry = getCommandRegistry();
 
     for (const item of registry) {
       if (!item || typeof item.callback !== "function") continue;
-      const pat = String(item.pattern || "").replace(/^\^?/, "").split(/\s|\?/)[0].toLowerCase();
-      const aliases = Array.isArray(item.alias) ? item.alias.map((a) => String(a).toLowerCase()) : [];
+      if (item.on) continue;
+
+      const pat = extractPatternName(item);
+      const aliases = Array.isArray(item.alias)
+        ? item.alias.map((a) => String(a).toLowerCase())
+        : [];
+
       if (pat === cmdName || aliases.includes(cmdName)) {
         try {
           message.match = matchText;
