@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 require('dotenv').config();
 const { getSection, saveSection, onSync } = require('./lib/dbSync');
 
@@ -7,7 +6,7 @@ const defaultSettings = {
     botName: process.env.BOT_NAME || 'RFK BOT ☭',
     prefix: ['.'],
     ownerName: 'RFK MODS',
-    menuImage: 'https://files.catbox.moe/7r88o3.jpg',
+    menuImage: 'https://cosmo-uploader.onrender.com/dl/wDQGQTRFR4Fi',
     antiLink: false,
     antiSpam: false
 };
@@ -46,7 +45,6 @@ module.exports = {
         return Array.isArray(users) ? users.length : 0;
     }
 };
-=======
 /**
  * Cosmo-Bot — central configuration (single source of truth).
  *
@@ -129,4 +127,3 @@ config.validate = function validate() {
 };
 
 module.exports = config;
->>>>>>> upstream/main
