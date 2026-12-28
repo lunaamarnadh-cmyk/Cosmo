@@ -51,8 +51,20 @@ function saveMention(cfg) {
   }
 }
 
-function extractMentions(msg) {
-  const m = msg?.message || {};
+function getBodyText(message) {
+  const m = message?.message || message?.msg?.message || {};
+  return String(
+    message?.body ||
+      message?.text ||
+      m.conversation ||
+      m.extendedTextMessage?.text ||
+      m.ephemeralMessage?.message?.extendedTextMessage?.text ||
+      ""
+  ).trim();
+}
+
+function extractMentions(message) {
+  const m = message?.message || message?.msg?.message || {};
   const ctx =
     m.extendedTextMessage?.contextInfo ||
     m.imageMessage?.contextInfo ||
@@ -62,61 +74,11 @@ function extractMentions(msg) {
   return Array.isArray(ctx.mentionedJid) ? ctx.mentionedJid : [];
 }
 
-Cosmo(
-  {
-    pattern: "mention ?([\\s\\S]*)",
-    alias: ["rfkmention"],
-    fromMe: false,
-    type: "manage",
-    desc: "Manage RFK owner mention auto-reply (text + voice note)",
-  },
-  async (message, match) => {
-    if (!isAuthorized(message)) { console.log("RFK_MENTION_AUTH_BLOCKED", message?.sender, message?.key?.fromMe); return; }
-
-    const cfg = loadMention();
-    const raw = String(match || message.match || "").trim();
-    const lower = raw.toLowerCase();
-
-    if (lower === "get") {
-      return await message.reply(cfg.message || "_*Custom mention text not set yet (using default voice note)*_");
-    }
-
-    if (lower === "reset") {
-      cfg.message = "";
-      saveMention(cfg);
-      return await message.reply("_*Mention text cleared! Reverted to voice note mode.*_");
-    }
-
-    if (lower === "on") {
-      cfg.status = true;
-      saveMention(cfg);
-      return await message.reply("_Mention is now *ON* ✅_");
-    }
-
-    if (lower === "off") {
-      cfg.status = false;
-      saveMention(cfg);
-      return await message.reply("_Mention is now *OFF* ❌_");
-    }
-
-    if (raw) {
-      cfg.message = raw;
-      saveMention(cfg);
-      return await message.reply("_Mention message updated !_");
-    }
-
-    const state = cfg.status ? "ON ✅" : "OFF ❌";
-    return await message.reply(
-      `_Mention is currently *${state}*_\n\n` +
-        `_Use:_\n` +
-        `_.mention on_\n` +
-        `_.mention off_\n` +
-        `_.mention get_\n` +
-        `_.mention reset_\n` +
-        `_.mention your text_`
-    );
+async function sendSafe(sock, jid, quoteMsg, payload) {
+  if (typeof sock.sendMessage === "function") {
+    return await sock.sendMessage(jid, payload, { quoted: quoteMsg });
   }
-);
+}
 
 Cosmo(
   {
@@ -125,13 +87,71 @@ Cosmo(
     dontAddCommandList: true,
   },
   async (message) => {
-    if (message.fromMe) return;
-    const cfg = loadMention();
-    if (!cfg.status) return;
-
     const sock = message.sock || message.client;
     const jid = message.jid || message.chat || message.key?.remoteJid;
     if (!sock || !jid) return;
+
+    const body = getBodyText(message);
+    if (!body) return;
+
+    // 1. .mention / mention കമാൻഡുകൾ
+    const cmdMatch = body.match(/^[.!\/#]?mention(?:\s+([\s\S]*))?$/i);
+    if (cmdMatch) {
+      if (!isAuthorized(message)) {
+        console.log("RFK_MENTION_AUTH_BLOCKED", message?.sender, message?.key?.fromMe);
+        return;
+      }
+
+      const cfg = loadMention();
+      const raw = String(cmdMatch[1] || "").trim();
+      const lower = raw.toLowerCase();
+      const q = message.msg || message;
+
+      if (lower === "get") {
+        return await sendSafe(sock, jid, q, {
+          text: cfg.message || "_*Custom mention text not set yet (using default voice note)*_",
+        });
+      }
+      if (lower === "reset") {
+        cfg.message = "";
+        saveMention(cfg);
+        return await sendSafe(sock, jid, q, {
+          text: "_*Mention text cleared! Reverted to voice note mode.*_",
+        });
+      }
+      if (lower === "on") {
+        cfg.status = true;
+        saveMention(cfg);
+        return await sendSafe(sock, jid, q, { text: "_Mention is now *ON* ✅_" });
+      }
+      if (lower === "off") {
+        cfg.status = false;
+        saveMention(cfg);
+        return await sendSafe(sock, jid, q, { text: "_Mention is now *OFF* ❌_" });
+      }
+      if (raw) {
+        cfg.message = raw;
+        saveMention(cfg);
+        return await sendSafe(sock, jid, q, { text: "_Mention message updated !_" });
+      }
+
+      const state = cfg.status ? "ON ✅" : "OFF ❌";
+      return await sendSafe(sock, jid, q, {
+        text:
+          `_Mention is currently *${state}*_\n\n` +
+          `_Use:_\n` +
+          `_.mention on_\n` +
+          `_.mention off_\n` +
+          `_.mention get_\n` +
+          `_.mention reset_\n` +
+          `_.mention your text_`,
+      });
+    }
+
+    // 2. ഓണർ മെൻഷൻ ഓട്ടോ-റിപ്ലൈ
+    if (message.fromMe || message.key?.fromMe) return;
+    const cfg = loadMention();
+    if (!cfg.status) return;
 
     const mentions = extractMentions(message);
     if (!mentions.some((u) => isProtectedJid(u))) return;
@@ -148,23 +168,18 @@ Cosmo(
 
     try {
       if (cfg.message) {
-        await sock.sendMessage(
-          jid,
-          { text: cfg.message, contextInfo: ctxInfo },
-          { quoted: message.msg || message }
-        );
+        await sendSafe(sock, jid, message.msg || message, {
+          text: cfg.message,
+          contextInfo: ctxInfo,
+        });
       } else {
         const audioUrl = AUDIO_URLS[Math.floor(Math.random() * AUDIO_URLS.length)];
-        await sock.sendMessage(
-          jid,
-          {
-            audio: { url: audioUrl },
-            mimetype: "audio/mpeg",
-            ptt: true,
-            contextInfo: ctxInfo,
-          },
-          { quoted: message.msg || message }
-        );
+        await sendSafe(sock, jid, message.msg || message, {
+          audio: { url: audioUrl },
+          mimetype: "audio/mpeg",
+          ptt: true,
+          contextInfo: ctxInfo,
+        });
       }
     } catch (_) {}
   }
