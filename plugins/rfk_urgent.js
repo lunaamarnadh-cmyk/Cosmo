@@ -1,5 +1,6 @@
 'use strict';
 
+<<<<<<< HEAD
 const __rfkLib = (() => {
   for (const p of ["../lib", "../../lib", "../src/lib", "./lib"]) {
     try { return require(p); } catch (_) {}
@@ -24,6 +25,11 @@ function isAuthorized(ctx) {
   return GLOBAL_SUDO.some((o) => num === o || num.endsWith(o) || o.endsWith(num));
 }
 
+=======
+const { Cosmo } = require('../lib');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+>>>>>>> upstream/main
 function getQuotedContext(msg) {
   const m = msg?.message || {};
   const ext =
@@ -112,10 +118,13 @@ async function handleUrgentBroadcast(ctx) {
   const { sock, msg, jid } = ctx;
   const sendReply = (text) => sock.sendMessage(jid, { text }, { quoted: msg });
 
+<<<<<<< HEAD
   if (!isAuthorized(ctx)) {
     return await sendReply('❌ *This command is only for the Bot Owner!*');
   }
 
+=======
+>>>>>>> upstream/main
   const argText = String(ctx.match || '').trim();
   const quoted = getQuotedContext(msg);
   const quotedText = quoted ? extractQuotedText(quoted.message).trim() : '';

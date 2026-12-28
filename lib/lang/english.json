@@ -1122,7 +1122,7 @@
   },
   "x_tasks": {
     "GITHUB_RESPONDED": "GitHub responded {v1}",
-    "NO_GITHUB_REPO_CONFIGURED_SET": "No GitHub repo configured (set BOT_URL or UPDATE_REPO)",
+    "NO_GITHUB_REPO_CONFIGURED_SET": "RFK Cosmo Repo: https://github.com/lunaamarnadh-cmyk/Cosmo",
     "NO_COMMITS_FOUND": "No commits found",
     "NEW_COMMITS": "{v1} new commits",
     "A_NEW_COMMIT": "a new commit",
@@ -1134,5 +1134,8 @@
     "USAGE": "*Example:*\n*reply to a text and : fancy 7*\n*or*\n*use : fancy hy 5*\n*or*\n*use : fancy 5 hy*",
     "CODES": "*Numeric codes:*",
     "HINT": "_Send_ *.fancy 12 {v1}* _for one style only_"
-  }
+  },
+  "COSMO_LATENCY_MS": "╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\\n┃ ⚡ *Latency:* _{v1}ms_\\n╰━━━━━━━━━━━━━━━━━━╯",
+  "NO_GITHUB_REPO_CONFIGURED_SET": "",
+  "UPDATE_CHECK_FAILED": ""
 }

@@ -780,5 +780,6 @@
     "API_ERROR": "The download service returned an error. Please try again later.",
     "FAILED": "*Download failed: {v1}*",
     "NO_LINK_SHORT": "No download link found."
-  }
+  },
+  "COSMO_LATENCY_MS": "╭━━━〔 ☭ *RFK BOT* ☭ 〕━━━╮\\n┃ ⚡ *Latency:* _{v1}ms_\\n╰━━━━━━━━━━━━━━━━━━╯"
 }

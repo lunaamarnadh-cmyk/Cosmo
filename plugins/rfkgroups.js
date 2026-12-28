@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 "use strict";
 
 
@@ -46,6 +47,12 @@ Cosmo(
     {
         pattern: "groups",
         fromMe: false,
+=======
+Cosmo(
+    {
+        pattern: "groups",
+        fromMe: true,
+>>>>>>> upstream/main
         desc: "Show total WhatsApp groups count and list all groups",
         type: "info"
     },
@@ -59,8 +66,11 @@ Cosmo(
             }
         };
 
+<<<<<<< HEAD
         if (!isAuthorized(message)) return;
 
+=======
+>>>>>>> upstream/main
         try {
             const sock = message.sock || message.client;
             if (!sock || typeof sock.groupFetchAllParticipating !== "function") {
