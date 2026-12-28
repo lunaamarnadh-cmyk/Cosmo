@@ -23,6 +23,7 @@
     "dotenv": "^16.4.7",
     "form-data": "^4.0.6",
     "kollavarsham": "^2.5.4",
+    "mongoose": "^9.13.7",
     "node-webpmux": "^3.2.1",
     "pdf-lib": "^1.17.1",
     "pdfkit": "^0.17.0",
