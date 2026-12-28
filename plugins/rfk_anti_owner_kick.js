@@ -1,6 +1,5 @@
 "use strict";
 
-<<<<<<< HEAD
 
 const __rfkMod = (() => {
   const rels = ["../lib/nora", "../lib", "../handlers", "../../lib/nora", "../../lib"];
@@ -22,11 +21,6 @@ const __rfkLib = (() => {
   }
   throw new Error("RFK_LIB_NOT_FOUND");
 })();
-=======
-const fs = require("fs");
-const path = require("path");
-const { Cosmo } = require("../lib");
->>>>>>> upstream/main
 
 const DB_PATH = path.join(__dirname, "..", ".rfk_anti_owner_kick.json");
 const OWNER_NUMBERS = ["918086165391", "917907228818"];
